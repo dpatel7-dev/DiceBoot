@@ -1,0 +1,35 @@
+# Every change, on a real Windows computer: it builds, the tests pass, and it installs, opens, updates and removes itself.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it and run the tests
+        shell: powershell
+        run: .\build.ps1 -Test
+      - name: Does Boot understand people?
+        run: node --test tests/know.test.mjs
+      - name: Install it, open it, update it, remove it
+        shell: powershell
+        run: .\tests\install.ps1
+      - name: Keep the program and a picture of it
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiceBoot
+          path: |
+            out/DiceBoot
+            out/installed.png
+          if-no-files-found: ignore

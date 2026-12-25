@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Build and open DiceBoot", "type": "shell", "command": "powershell", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build.ps1", "-Run"], "group": { "kind": "build", "isDefault": true }, "problemMatcher": "$msCompile" },
+    { "label": "Run the tests", "type": "shell", "command": "powershell", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build.ps1", "-Test"], "group": { "kind": "test", "isDefault": true }, "problemMatcher": "$msCompile" },
+    { "label": "Show the page with a made-up PC (http://localhost:8377/?pretend)", "type": "shell", "command": "powershell", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "dev/serve.ps1"], "isBackground": true, "problemMatcher": [] }
+  ]
+}

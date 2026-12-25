@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8"><title>DiceBoot's page tests</title>
+<body style="font: 16px/1.5 system-ui; margin: 32px"><h1 id="n">Running...</h1><pre id="bad"></pre>
+<script type="module">
+import { check } from '/tests/know.test.mjs'; import fixes from '/dev/fixes.js';
+const bad = []; let n = 0; check((ok, what) => { n++; if (!ok) bad.push(what); }, null); const known = new Set(fixes.map((f) => f.id)), { WRONG } = await import('/web/know.js');
+for (const w of WRONG) for (const s of w.steps) if (s.fix) { n++; if (!known.has(s.fix)) bad.push(`${w.id}: no fix called ${s.fix}`); }
+document.getElementById('n').textContent = bad.length ? `${bad.length} of ${n} failed` : `All ${n} passed`; document.getElementById('bad').textContent = bad.join('\n');
+</script>
