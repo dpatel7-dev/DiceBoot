@@ -4,7 +4,7 @@ param([int]$Port = 8377)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot; $web = Join-Path $root 'web'; $dev = $PSScriptRoot
 . (Join-Path $dev 'fixes.ps1')
-$types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.mjs' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.woff' = 'font/woff'; '.png' = 'image/png'; '.txt' = 'text/plain; charset=utf-8' }
+$types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.mjs' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.woff2' = 'font/woff2'; '.png' = 'image/png'; '.txt' = 'text/plain; charset=utf-8' }
 $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://localhost:$Port/"); $l.Start(); Write-Host "DiceBoot's page: http://localhost:$Port/?pretend  (Ctrl+C stops it)"
 try {
   while ($l.IsListening) {

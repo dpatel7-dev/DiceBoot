@@ -1,23 +1,25 @@
-// The whole window: the desk behind, how your PC is doing at the bottom left, and the panel on the right.
+// The whole window: a moving world behind, and in front the menu, with Boot standing on it and the power tools beside it.
+// Whatever you pick opens in the menu's place, and the trail along its top leads back.
 // draw() describes the page, and morph() makes the real one match.
 
 import { h, morph, icon, btn, when } from './ui.js';
 import { ask, on, query, keep } from './host.js';
-import { PARTS, WRONG, wrong } from './know.js';
+import { PARTS, WRONG, TOOLS, wrong, tool } from './know.js';
 import { APPS } from './shelf.js';
 import { sprite, BOOT, BOOT_INK } from './dice.js';
-import { Stage } from './stage.js';
-import { fixTab, start, restartBox } from './fix.js';
-import { checkTab, appsTab, oopsTab, settingsTab } from './tabs.js';
+import { Backdrop } from './backdrop.js';
+import { Boot } from './boot.js';
+import { fixTab, askBox, start, leave } from './fix.js';
+import { checkTab, appsTab, oopsTab, settingsTab, newer } from './tabs.js';
 import { toolsTab, fill, listen } from './tools.js';
 
 const root = document.getElementById('app'), $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
-const TABS = [['fix', 'Fix', 'wrench', fixTab], ['check', 'Check-up', 'heart', checkTab], ['apps', 'Apps', 'grid', appsTab], ['tools', 'Tools', 'tools', toolsTab], ['oops', 'Oops', 'undo', oopsTab], ['settings', 'Settings', 'gear', settingsTab]];
+const PAGES = { fix: ['Fix a problem', fixTab], check: ['Check-up', checkTab], apps: ['Apps', appsTab], tools: ['Power tools', toolsTab], oops: ['Oops', oopsTab], settings: ['Settings', settingsTab] };
 
 const A = {
-  hello: null, stage: null, parts: {}, busy: new Set(), runs: {}, jobs: {}, oops: [], shelf: null, newest: null, awake: null, colours: keep.get('colours') || [], lookedAt: 0,
-  ui: { tab: 'fix', part: null, tool: null, app: null, wrong: null, say: '', sure: null },
-  draw, toast,
+  hello: null, world: null, boot: new Boot(), parts: {}, busy: new Set(), runs: {}, jobs: {}, oops: [], shelf: null, newest: null, awake: null, colours: keep.get('colours') || [], lookedAt: 0,
+  ui: { tab: 'home', part: null, tool: null, app: null, wrong: null, say: '', sure: null },
+  draw, toast, goTab,
   set(x) { const was = this.ui.tab + this.ui.tool + this.ui.part; Object.assign(this.ui, x); if (was !== this.ui.tab + this.ui.tool + this.ui.part) this.top(); if (x.tool !== undefined && x.tool === null) clearInterval(this.watch); draw(); },
   /** Back to the top of the panel. */
   top() { requestAnimationFrame(() => { const s = document.querySelector('.scroll'); if (s) s.scrollTop = 0; }); },
@@ -28,22 +30,24 @@ const A = {
   /** Look at these things (or all of them). */
   async check(parts = [], quiet = false) {
     const all = !parts.length; if (all && this.busy.size) return; if (!quiet && !this.ui.wrong) this.ui.part = null;
-    for (const p of all ? Object.keys(PARTS) : parts) this.busy.add(p); tellStage(); draw();
+    for (const p of all ? Object.keys(PARTS) : parts) this.busy.add(p); draw();
     try { const r = await ask('check', { parts }); for (const c of r.parts) { this.parts[c.part] = c; this.busy.delete(c.part); } if (all) this.lookedAt = Date.now(); } catch (e) { toast(e.message, true); }
-    for (const p of all ? Object.keys(PARTS) : parts) this.busy.delete(p); tellStage(); draw();
+    for (const p of all ? Object.keys(PARTS) : parts) this.busy.delete(p); draw();
   },
   async open(what) { try { await ask('open', { what }); } catch (e) { toast(e.message, true); } },
   tool(id) { this.set({ tab: 'tools', tool: id, sure: null }); fill(this, id); clearInterval(this.watch); if (['hogs', 'awake', 'pin'].includes(id)) this.watch = setInterval(() => { if (this.ui.tab === 'tools' && this.ui.tool === id && !document.hidden && !this.ui.sure) fill(this, id); }, id === 'hogs' ? 5000 : 8000); },
-  /** Point at one thing on the desk, or step back. */
-  look(part) { this.set({ tab: 'check', part, sure: null, wrong: null }); if (this.stage) this.stage.focus(part); hideHint(); },
+  /** One part of the PC, or all of them again. */
+  look(part) { this.set({ tab: 'check', part, sure: null, wrong: null }); },
   async report() { try { await ask('report', { text: report() }); toast('Copied. Paste it into a message or an email.'); } catch (e) { toast(e.message, true); } },
   async openApp(id) { try { const r = await ask('shelf.open', { id }); if (r.said) toast(r.said); } catch (e) { toast(e.message, true); } },
-  async readShelf() { try { this.shelf = Object.fromEntries((await ask('shelf')).map((a) => [a.id, a])); const mine = APPS.filter((a) => this.shelf[a.id] && this.shelf[a.id].version).map((a) => a.id); if (this.stage) this.stage.shelf([...mine, 'gossip', 'pigeon', 'hum', 'scout', 'usual'].filter((x, i, l) => l.indexOf(x) === i).slice(0, 5)); } catch (e) { toast(e.message, true); } draw(); },
+  async readShelf() { try { this.shelf = Object.fromEntries((await ask('shelf')).map((a) => [a.id, a])); } catch (e) { toast(e.message, true); } draw(); },
   async readNewest() { if (this.hello.settings.noShelfCheck) return; try { this.newest = await ask('shelf.newest'); } catch { /* offline: fine */ } draw(); },
   async readOops() { try { this.oops = await ask('oops'); } catch { /* next time */ } draw(); },
   shelfWords() { return APPS.map((a) => ({ kind: 'app', id: a.id, title: a.name, icon: 'grid', words: `${a.about} ${a.more}`, lean: 0.8 })); },
   async setLook(v) { try { const r = await ask('look', { look: v }); this.hello.look = r.look; dark(r.dark); } catch (e) { toast(e.message, true); } draw(); },
-  calm() { const c = !!this.hello.settings.calm || still.matches; document.documentElement.classList.toggle('still', c); if (this.stage) { this.stage.calm = c; this.stage.wake(); } },
+  calm() { const c = !!this.hello.settings.calm || still.matches; document.documentElement.classList.toggle('still', c); this.boot.calm = c; this.world.set({ calm: c }); },
+  /** Detailed backgrounds, or plain ones. */
+  async detail(on) { this.world.set({ detail: on }); try { this.hello.settings = await ask('set', { key: 'plain', value: !on }); } catch (e) { toast(e.message, true); } draw(); },
   gotColour(c) { this.colours = [c, ...this.colours.filter((x) => x !== c)].slice(0, 8); keep.set('colours', this.colours); toast(`${c} is copied.`); draw(); },
   pic,
 };
@@ -58,35 +62,56 @@ function toast(text, bad) {
 const pics = {}; function pic(id) { if (!pics[id]) { const a = APPS.find((x) => x.id === id); pics[id] = sprite(document.createElement('canvas'), a ? a.grid : BOOT, a ? a.ink : BOOT_INK, 4).toDataURL(); } return pics[id]; }
 
 let waiting = 0;
-function draw() { if (waiting) return; waiting = requestAnimationFrame(() => { waiting = 0; document.documentElement.classList.toggle('flat', !A.stage); morph(root, h('div', { id: 'app' }, page())); after(); }); }
+function draw() { if (waiting) return; waiting = requestAnimationFrame(() => { waiting = 0; morph(root, h('div', { id: 'app' }, page())); stand(); }); }
 
 function page() {
   if (!A.hello) return h('p.starting', null, 'Opening DiceBoot...');
-  const u = A.ui, todo = A.found().filter((f) => f.level === 'bad' || f.level === 'warn').length, late = A.shelf && A.newest ? APPS.filter((a) => { const v = (A.shelf[a.id] || {}).version; return v && A.newest[a.id] && A.newest[a.id] !== v; }).length : 0;
-  return [h('header.top.sheet', null, h('button.brand', { type: 'button', title: 'Back to the whole desk', onclick: () => { A.set({ tab: 'fix', part: null, wrong: null, tool: null, say: '' }); if (A.stage) A.stage.focus(null); } }, h('img.boot', { src: pic('boot'), alt: '' }), h('b', null, 'DiceBoot')), h('div.who', null, h('b', null, A.hello.pc.name), h('span', null, [A.hello.pc.model, A.hello.pc.windows].filter(Boolean).join(', ')))),
-    A.awake && A.awake.on && h('button.sheet.staying', { type: 'button', onclick: () => A.tool('awake') }, icon('awake', 18), 'Staying awake'),
-    !A.stage && flatDesk(), status(todo),
-    h('main.panel.sheet', null, h('div.scroll', { tabindex: '-1' }, TABS.find((t) => t[0] === u.tab)[3](A))),
-    h('nav.tabs.sheet', { 'aria-label': 'Parts of DiceBoot' }, TABS.map(([id, name, ic]) => h('button', { type: 'button', 'aria-current': u.tab === id ? 'page' : null, onclick: () => goTab(id) }, icon(ic, 23), name, id === 'check' && todo > 0 && h('em', null, String(todo)), id === 'apps' && late > 0 && h('em', null, String(late)))))];
+  const home = A.ui.tab === 'home', bad = A.found().some((f) => f.level === 'bad'); A.boot.sad = bad; A.boot.busy = A.busy.size > 0;
+  return [h('div.desk', { class: home ? 'home' : 'page' }, h('main.card', { 'data-key': 'main' }, h('div.perch', { 'data-key': 'perch' }, h('button.boot', { type: 'button', title: 'Boot', 'aria-label': 'Boot, your guide', 'data-keep': '', onclick: () => A.boot.jump() }), home && saying()), !home && trail(), h('div.scroll', { tabindex: '-1' }, home ? menu() : PAGES[A.ui.tab][1](A))), home && rail()), bar()];
 }
-/** For PCs that can't draw in 3D: the same things, as tiles. */
-const flatDesk = () => h('ul.flatdesk', { 'aria-label': 'Your PC' }, Object.entries(PARTS).map(([id, p]) => h('li', { 'data-key': id }, h('button', { type: 'button', class: A.busy.has(id) ? 'busy' : A.level(id) || '', 'aria-pressed': String(A.ui.part === id), onclick: () => A.look(id) }, icon(p.icon, 26), h('b', null, p.name), h('small', null, A.busy.has(id) ? 'Looking...' : A.parts[id] ? A.parts[id].reading : '')))));
+/** What needs you: how many things, and how many apps have something newer. */
+const todo = () => A.found().filter((f) => f.level === 'bad' || f.level === 'warn').length;
+const late = () => (A.shelf && A.newest ? APPS.filter((a) => { const v = (A.shelf[a.id] || {}).version; return v && A.newest[a.id] && newer(A.newest[a.id], v); }).length : 0);
+
+/** Boot, in a few words. */
+function saying() {
+  const n = Object.keys(PARTS).length, looking = A.busy.size, all = A.found(), first = all.find((f) => f.level === 'bad') || all.find((f) => f.level === 'warn'), more = todo() - 1, full = looking > 3 || !Object.keys(A.parts).length;
+  const text = full ? `Having a look. ${Math.max(0, n - looking)} of ${n} done...` : !first ? "I checked everything. Nothing's wrong!" : `${first.title}${more > 0 ? `, and ${more} more` : ''}.`;
+  return h('button.says', { type: 'button', 'data-key': 'says', disabled: full, onclick: () => goTab('check') }, text);
+}
+function menu() {
+  const looking = A.busy.size, full = looking > 3 || !Object.keys(A.parts).length, n = Object.keys(PARTS).length, all = A.found(), bad = all.some((f) => f.level === 'bad'), left = todo(), score = A.score, lit = full ? Math.round((n - looking) / n * 16) : Math.round(score / 100 * 16), news = late();
+  const row = (id, ic, about, badge) => h('li', { 'data-key': id }, h('button', { type: 'button', onclick: () => goTab(id) }, icon(ic, 24), h('span', null, h('b', null, PAGES[id][0]), h('small', null, about)), badge > 0 && h('em', null, String(badge))));
+  return [h('header.how-is-it', null, h('div', null, h('h1', { class: bad && !full ? 'coral' : '' }, full ? 'Checking...' : bad ? 'Needs a hand' : left ? 'Nearly there' : 'All good'), h('small', null, [A.hello.pc.name, A.hello.pc.windows].filter(Boolean).join(', '))),
+    h('div.battery', { class: full ? 'busy' : score < 55 ? 'low' : score < 90 ? 'mid' : '', role: 'img', 'aria-label': full ? 'Checking your PC' : `Health ${score} out of 100` }, Array.from({ length: 16 }, (_, i) => h('i', { class: i < lit ? 'on' : '' })))),
+  askBox(A, h('ul.menu', null, row('fix', 'wrench', 'Pick what is wrong, and go one step at a time'), row('check', 'heart', full ? 'Looking at 13 parts of your PC' : left ? `${left} ${left === 1 ? 'thing needs' : 'things need'} you` : 'All 13 parts are fine', left), row('apps', 'grid', news ? `${news} ${news === 1 ? 'update is' : 'updates are'} out` : 'Get them, open them, update them', news), row('oops', 'undo', 'Take back anything DiceBoot changed'), row('settings', 'gear', 'Look, background, shortcuts')))];
+}
+/** The other thing: the power tools. */
+const rail = () => h('aside.card.rail', { 'data-key': 'rail', 'aria-label': 'Power tools' }, h('h2', null, icon('tools', 24), 'Power tools'), h('ul.menu.small', null, TOOLS.map((t) => h('li', { 'data-key': t.id, class: t.tone }, h('button', { type: 'button', title: t.about, onclick: () => A.tool(t.id) }, icon(t.icon, 24), h('span', null, h('b', null, t.name))))), h('li.coral', { 'data-key': 'fixes' }, h('button', { type: 'button', title: `All ${A.hello.fixes.length} repairs in one list`, onclick: () => A.tool('fixes') }, icon('wrench', 24), h('span', null, h('b', null, 'Every repair'))))));
+
+/** The way back: Menu / Power tools / Space finder. */
+function trail() {
+  const u = A.ui, deep = u.tab === 'fix' && u.wrong ? wrong(u.wrong).title : u.tab === 'check' && u.part ? PARTS[u.part].name : u.tab === 'tools' && u.tool ? (u.tool === 'fixes' ? 'Every repair' : tool(u.tool).name) : null;
+  return h('nav.trail', { 'aria-label': 'Where you are' }, h('button', { type: 'button', onclick: () => goTab('home') }, icon('back', 24), 'Menu'), h('i', null, '/'), deep ? [h('button', { type: 'button', onclick: up }, PAGES[u.tab][0]), h('i', null, '/'), h('b', { 'aria-current': 'page' }, deep)] : h('b', { 'aria-current': 'page' }, PAGES[u.tab][0]));
+}
+/** One level up. */
+function up() { const u = A.ui; if (u.sure) A.set({ sure: null }); else if (u.tab === 'fix' && u.wrong) leave(A); else if (u.tab === 'check' && u.part) A.look(null); else if (u.tab === 'tools' && u.tool) A.set({ tool: null, one: null }); else if (u.tab !== 'home') goTab('home'); }
 function goTab(id) {
-  const u = A.ui, again = u.tab === id; A.set({ tab: id, sure: null, ...(id === 'check' || again ? { part: null } : {}), ...(again ? { tool: null, one: null, wrong: null, say: '', app: null } : {}) }); if (id !== 'fix' || !u.wrong) if (A.stage) A.stage.focus(id === 'apps' ? 'apps' : null);
-  if (id === 'apps') { A.readShelf(); if (!A.newest) A.readNewest(); } if (id === 'oops') A.readOops(); if (id === 'tools' && u.tool) A.tool(u.tool); else clearInterval(A.watch);
+  A.set({ tab: id, sure: null, part: null, tool: null, one: null, wrong: null, say: '', app: null }); clearInterval(A.watch);
+  if (id === 'apps') { A.readShelf(); if (!A.newest) A.readNewest(); } if (id === 'oops') A.readOops();
 }
 
-/** How it's doing, in big words. */
-function status(todo) {
-  const looking = A.busy.size, done = Object.keys(A.parts).length, all = A.found(), bad = all.filter((f) => f.level === 'bad'), warn = all.filter((f) => f.level === 'warn'), n = Object.keys(PARTS).length, score = A.score, lit = Math.round(score / 100 * 12), first = bad[0] || warn[0];
-  const full = looking > 3 || !done, big = full ? 'Having a look' : bad.length ? 'Needs a hand' : warn.length ? 'Nearly there' : 'All good', line = full ? `${Math.max(0, n - looking)} of ${n} things checked.` : first ? `${first.title}${todo > 1 ? `, and ${todo - 1} more` : ''}.` : `${n} things checked, and nothing's wrong.`;
-  return h('section.status.sheet', { 'aria-label': 'How your PC is doing' }, h('div.words', { class: bad.length && !full ? 'coral' : '' }, h('h1', null, big), h('p', null, line)),
-    h('div.battery', { class: score < 55 ? 'low' : score < 90 ? 'mid' : '', role: 'img', 'aria-label': `Health ${score} out of 100` }, Array.from({ length: 12 }, (_, i) => h('i', { class: (full ? i < Math.round((n - looking) / n * 12) : i < lit) ? 'on' : '' }))),
-    A.ui.sure === 'power' ? restartBox(A) : h('div.keys', null, h('button.go', { type: 'button', disabled: looking > 0, onclick: () => { A.check(); if (A.ui.tab !== 'fix' || !A.ui.wrong) A.set({ tab: 'check', part: null }); if (A.stage) A.stage.focus(null); } }, icon('heart', 26), looking ? 'Checking' : 'Check my PC'),
-      h('button.key.iris', { type: 'button', title: 'Ctrl + K', onclick: seek }, icon('search', 24), 'Find'), h('button.key.berry', { type: 'button', title: 'Copy a report to send to someone who helps you', disabled: !done, onclick: () => A.report() }, icon('copy', 24), 'Report'), h('button.key.coral', { type: 'button', onclick: () => A.set({ sure: 'power' }) }, icon('power', 24), 'Restart')));
+/** Along the bottom: the keys, and what's outside the window. */
+function bar() {
+  const detail = !A.hello.settings.plain;
+  return h('footer.outer', null, h('p.keys', null, h('kbd', null, '↑ ↓'), ' choose ', h('kbd', null, 'Enter'), ' open ', h('kbd', null, 'Esc'), ' back'),
+    A.awake && A.awake.on && h('button.chip.staying', { type: 'button', 'data-key': 'awake', onclick: () => A.tool('awake') }, icon('awake', 24), 'Staying awake'),
+    h('div.outside', null, h('button.chip', { type: 'button', title: 'Go somewhere else', onclick: () => { A.world.shuffle(); draw(); } }, icon('shuffle', 24), A.world.name), h('button.chip', { type: 'button', role: 'switch', 'aria-checked': String(detail), title: 'Detailed or simple background', onclick: () => A.detail(!detail) }, icon('brush', 24), detail ? 'Detailed' : 'Simple')));
 }
+/** Boot is drawn by hand, so the page puts the canvas back whenever it makes a new place to stand. */
+function stand() { const b = document.querySelector('.boot'); if (b && !b.contains(A.boot.canvas)) b.append(A.boot.canvas); }
 /** Go to the box you can type in. */
-function seek() { A.set({ tab: 'fix', wrong: null, part: null }); requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('say'); if (i) { i.focus(); i.select(); } })); }
+function seek() { if (A.ui.tab !== 'home') goTab('home'); requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('say'); if (i) { i.focus(); i.select(); } })); }
 
 /** Everything, in plain text, to send to someone who can help. */
 function report() {
@@ -95,47 +120,28 @@ function report() {
   for (const [l, t] of [['bad', 'Needs fixing:'], ['warn', 'Worth a look:'], ['info', 'Good to know:'], ['good', 'Fine:']]) { const x = part(l); if (x.length) out.push(t, ...x, ''); } if (did.length) out.push('What DiceBoot changed:', ...did, ''); return out.join('\n').trim();
 }
 
-// ── the desk ──
-function tellStage() { if (!A.stage) return; A.stage.checking(new Set(A.busy)); const l = {}, r = {}; for (const p of Object.keys(PARTS)) { const v = A.level(p); if (v) l[p] = v; if (A.parts[p]) r[p] = A.parts[p].reading; } A.stage.state(l, r); }
-function hover(p, at) {
-  const l = $('label'); if (!p) { l.hidden = true; return; } const boot = p === 'boot', c = !boot && A.parts[p]; l.replaceChildren(h('b', null, boot ? 'Boot' : PARTS[p].name), h('span', null, boot ? "That's your guide" : A.busy.has(p) ? 'Looking...' : c ? c.reading : '')); l.hidden = false; l.className = 'label'; l.style.left = `${at[0]}px`; l.style.top = `${Math.max(60, at[1])}px`;
-}
-let hintOn = false; function hideHint() { if (!hintOn) return; hintOn = false; $('label').hidden = true; if (!A.hello.settings.seen) ask('set', { key: 'seen', value: true }).then((s) => { A.hello.settings = s; }).catch(() => {}); }
-/** The first time: Boot says how it works. */
-function hint() { if (A.hello.settings.seen || !A.stage) return; hintOn = true; const l = $('label'); l.replaceChildren(h('b', null, "Hi, I'm Boot"), h('span', null, "Click anything on the desk that's acting up.")); l.className = 'label says'; l.hidden = false;
-  const follow = () => { if (!hintOn) return; if (A.stage) { const at = A.stage.spot('boot'), side = l.offsetWidth / 2 + 12; l.style.left = `${Math.max(side, at[0])}px`; l.style.top = `${at[1]}px`; } requestAnimationFrame(follow); }; follow(); }
+function dark(d) { document.documentElement.dataset.look = d ? 'dark' : 'light'; try { localStorage.setItem('diceboot.dark', String(!!d)); } catch { /* fine */ } A.world.set({ night: !!d }); }
 
-const cover = { key: '' };
-function after() {
-  if (!A.stage) return; const W = innerWidth, H = innerHeight, p = document.querySelector('.panel'), s = document.querySelector('.status'), t = document.querySelector('.top'); if (!p || !s) return; const a = p.getBoundingClientRect(), b = s.getBoundingClientRect(), c = t.getBoundingClientRect(), tall = W < 900, sc = document.querySelector('.scene').getBoundingClientRect();
-  const x = tall ? [0, Math.max(0, (sc.bottom - b.top) / sc.height), c.bottom / sc.height] : [(W - a.left) / W, (H - b.top) / H * 0.94, (c.bottom + 4) / H], key = x.map((v) => v.toFixed(3)).join(); if (key !== cover.key) { cover.key = key; A.stage.cover(...x); }
-}
-function dark(d) { document.documentElement.dataset.look = d ? 'dark' : 'light'; try { localStorage.setItem('diceboot.dark', String(!!d)); } catch { /* fine */ } if (A.stage) A.stage.theme(d); }
-
-/** Build the desk. If the graphics card is reset (after sleep, or a driver update), build it again on a clean sheet. */
-let built = 0, tries = 0;
-function again(ms) { const old = $('scene'); old.replaceWith(old.cloneNode()); draw(); setTimeout(() => { build(); if (!A.stage) return; A.stage.theme(document.documentElement.dataset.look === 'dark'); cover.key = ''; tellStage(); A.stage.focus(A.ui.part); if (A.shelf) A.readShelf(); draw(); }, ms); }
-function build() {
-  try {
-    A.stage = new Stage($('scene'), { calm: !!A.hello.settings.calm || still.matches, onPick: (p) => { hideHint(); if (p === 'boot') { A.stage.jump(); return; } A.look(p); }, onHover: (p, at) => { if (!hintOn) hover(p, at); } }); built = Date.now();
-    $('scene').addEventListener('webglcontextlost', () => { A.stage.stop(); A.stage = null; again(Date.now() - built < 20000 ? 15000 : 600); }, { once: true });
-  } catch (e) { A.stage = null; if (tries++ < 3) again(20000); else console.warn('No 3D here:', e); }
+/** Up and down go through a menu; left and right go between the two. */
+function arrow(e) {
+  const lists = [...document.querySelectorAll('.menu')], here = lists.findIndex((l) => l.contains(document.activeElement)), typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.nodeName); if (!lists.length || (typing && (document.activeElement.id !== 'say' || e.key !== 'ArrowDown'))) return; const of = (l) => [...l.querySelectorAll('button')]; let to = null;
+  if (here < 0) { if (e.key === 'ArrowDown') to = of(lists[0])[0]; } else { const l = of(lists[here]), i = l.indexOf(document.activeElement); if (e.key === 'ArrowDown') to = l[(i + 1) % l.length]; else if (e.key === 'ArrowUp') to = i ? l[i - 1] : document.getElementById('say') || l[l.length - 1]; else { const m = lists[here + (e.key === 'ArrowRight' ? 1 : -1)]; if (m) to = of(m)[Math.min(i, of(m).length - 1)]; } }
+  if (to) { e.preventDefault(); to.focus(); }
 }
 
 // ── begin ──
-document.addEventListener('keydown', (e) => { if ((e.ctrlKey && (e.key === 'k' || e.key === 'f')) || (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.nodeName))) { e.preventDefault(); seek(); } else if (e.key === 'Escape' && !/INPUT|SELECT/.test(e.target.nodeName)) { if (A.ui.sure) A.set({ sure: null }); else if (A.ui.part) A.look(null); } });
-addEventListener('resize', () => { cover.key = ''; draw(); });
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey && (e.key === 'k' || e.key === 'f')) || (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.nodeName))) { e.preventDefault(); seek(); } else if (e.key === 'Escape' && e.target.nodeName !== 'SELECT') up(); else if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.altKey) arrow(e); });
 
 async function begin() {
   try { A.hello = await ask('hello'); } catch (e) { root.replaceChildren(h('p.starting', null, e.message)); return; }
   A.oops = A.hello.oops; if (query.get('look')) A.hello.dark = query.get('look') === 'dark';
-  build();
+  A.world = new Backdrop($('scene'), { night: !!A.hello.dark, detail: !A.hello.settings.plain, calm: !!A.hello.settings.calm || still.matches, world: query.get('world') }); A.world.paint();
   dark(A.hello.dark); A.calm(); listen(A); document.documentElement.classList.add('lit');
-  on('part', (m) => { if (m.state === 'busy') A.busy.add(m.part); else { A.busy.delete(m.part); A.parts[m.part] = m.check; } tellStage(); draw(); });
+  on('part', (m) => { if (m.state === 'busy') A.busy.add(m.part); else { A.busy.delete(m.part); A.parts[m.part] = m.check; } draw(); });
   on('fix', (m) => { for (const r of Object.values(A.runs)) if (r.on && r.fix === m.fix) { r.text = m.text; r.percent = m.percent; } draw(); });
   on('shelf', (m) => { const j = A.jobs[m.id]; if (j && j.on) { j.text = m.text; draw(); } });
   on('pinned', (m) => { toast(m.said); if (A.ui.tool === 'pin') fill(A, 'pin'); }); on('colour', (m) => A.gotColour(m.colour)); on('look', (m) => { A.hello.look = m.look; dark(m.dark); draw(); });
-  draw(); setTimeout(hint, 1500); A.readShelf();
+  draw(); A.readShelf().then(() => A.readNewest());
   const r = keep.get('resume'); keep.set('resume', null); // back from the restart a fix asked for?
   await A.check();
   if (query.get('part')) A.look(query.get('part')); else if (query.get('wrong')) start(A, query.get('wrong')); else if (query.get('tool')) A.tool(query.get('tool')); else if (query.get('tab')) goTab(query.get('tab')); else if (r && WRONG.some((w) => w.id === r.id) && Date.now() - r.at < 3 * 86400000 && !A.ui.wrong) start(A, r.id, r);

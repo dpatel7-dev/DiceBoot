@@ -2,5 +2,5 @@
 *.dll binary
 *.ico binary
 *.png binary
-*.woff binary
-web/vendor/** -diff linguist-vendored
+*.woff2 binary
+web/worlds/** linguist-vendored

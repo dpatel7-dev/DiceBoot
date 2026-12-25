@@ -4,9 +4,7 @@ import { h, icon, btn, pick, toggle, ago, when } from './ui.js';
 import { ask } from './host.js';
 import { PARTS, wrong, tool } from './know.js';
 import { APPS } from './shelf.js';
-import { foundCard, runFix, start, fixInfo } from './fix.js';
-
-const back = (A, label, go) => h('button.link.backlink', { type: 'button', onclick: go }, icon('back', 18), label);
+import { foundCard, runFix, start, fixInfo, restartBox } from './fix.js';
 
 // ── Check-up ──
 const ORDER = { bad: 0, warn: 1, info: 2, good: 3 };
@@ -15,15 +13,15 @@ export function checkTab(A) {
   const all = A.found().sort((a, b) => ORDER[a.level] - ORDER[b.level]), todo = all.filter((f) => f.level !== 'good'), good = all.filter((f) => f.level === 'good'), easy = todo.filter((f) => f.easy && f.fix && !(A.runs[`f:${f.id}`] || {}).ok), looking = A.busy.size > 0, names = Object.keys(PARTS);
   return [h('div.title', null, h('h2', null, 'Check-up'), h('p', null, looking ? `Looking at ${A.busy.size === 1 ? PARTS[[...A.busy][0]].name.toLowerCase() : `${A.busy.size} things`}...` : A.lookedAt ? `Boot looked at ${names.length} things ${ago(A.lookedAt)}.` : "Boot hasn't looked yet.")),
     easy.length > 1 && h('div.easy', null, h('p', null, h('b', null, `${easy.length} of these are quick`), 'You can undo each one in Oops.'), btn('Fix them', async () => { for (const f of easy) await runFix(A, `f:${f.id}`, f.fix, { arg: f.arg, part: f.part }); }, { kind: 'main', icon: 'wrench' })),
-    todo.length ? h('div.founds', null, todo.map((f) => foundCard(A, f))) : !looking && good.length > 0 && h('div.won.small', null, h('img', { src: A.pic('boot'), alt: '', width: 96 }), h('h3', null, 'Nothing to fix'), h('p', null, 'Your PC is in good shape.')),
+    todo.length ? h('div.founds', null, todo.map((f) => foundCard(A, f))) : !looking && good.length > 0 && h('div.won.small', null, h('img', { src: A.pic('boot'), alt: '', width: 102 }), h('h3', null, 'Nothing to fix'), h('p', null, 'Your PC is in good shape.')),
     good.length > 0 && h('section', null, h('h3', null, `${good.length === 1 ? 'One thing is' : `${good.length} things are`} fine`), h('ul.goods', null, good.map((f) => h('li', { 'data-key': f.id }, h('button', { type: 'button', onclick: () => A.look(f.part) }, icon(PARTS[f.part].icon, 22), h('b', null, f.title), h('small', null, f.why)))))),
-    h('div.row', null, btn(looking ? 'Looking...' : 'Look again', () => A.check(), { icon: 'heart', disabled: looking }), btn('Copy the report', () => A.report(), { icon: 'copy', disabled: looking || !all.length }))];
+    h('div.row', null, btn(looking ? 'Looking...' : 'Look again', () => A.check(), { icon: 'heart', disabled: looking }), btn('Copy the report', () => A.report(), { icon: 'copy', disabled: looking || !all.length }), btn('Restart the PC', () => A.set({ sure: 'power' }), { icon: 'power' })), u.sure === 'power' && restartBox(A)];
 }
 
-/** One thing on the desk: how it is, and what usually goes wrong with it. */
+/** One part of the PC: how it is, and what usually goes wrong with it. */
 function partPage(A, id) {
   const p = PARTS[id], c = A.parts[id], busy = A.busy.has(id), list = (c ? c.found : []).slice().sort((a, b) => ORDER[a.level] - ORDER[b.level]);
-  return [back(A, 'Everything', () => A.look(null)), h('div.title.part', null, h('span.badge', { class: A.level(id) || '' }, icon(p.icon, 30)), h('div', null, h('h2', null, p.name), h('p', null, p.what))),
+  return [h('div.title.part', null, h('span.badge', { class: A.level(id) || '' }, icon(p.icon, 30)), h('div', null, h('h2', null, p.name), h('p', null, p.what))),
     h('p.reading', null, busy ? 'Looking...' : c ? c.reading : ''), h('div.founds', null, list.map((f) => foundCard(A, f, { at: 'p' }))),
     h('section', null, h('h3', null, 'Something not right with it?'), h('ul.wrongs', null, p.wrong.map((w) => h('li', { 'data-key': w }, h('button', { type: 'button', onclick: () => start(A, w) }, icon(wrong(w).icon, 26), h('span', null, wrong(w).title)))))),
     p.tools.length > 0 && h('section', null, h('h3', null, 'Handy here'), h('div.row.tight', null, p.tools.map((t) => btn(tool(t).name, () => A.tool(t), { icon: tool(t).icon }))))];
@@ -71,7 +69,8 @@ export function settingsTab(A) {
     h('p.big', null, 'Look ', pick(A.hello.look, [['auto', 'like Windows'], ['light', 'light'], ['dark', 'dark']], (v) => A.setLook(v), { tone: 'iris', label: 'Look' }), '.'),
     h('section', null, h('h3', null, 'How it behaves'),
       toggle('Shortcuts in every app', !s.noKeys, (v) => set('noKeys', !v), { note: 'Ctrl + Alt + P keeps a window on top. Ctrl + Alt + C picks a colour. While DiceBoot is open.' }),
-      toggle('Hold still', !!s.calm, async (v) => { await set('calm', v); A.calm(); }, { note: 'No hopping, bobbing or blinking.' }),
+      toggle('Detailed backgrounds', !s.plain, (v) => A.detail(v), { note: 'Painted by hand, with small things going on if you watch. Off is simpler, and easier on an old PC.' }),
+      toggle('Hold still', !!s.calm, async (v) => { await set('calm', v); A.calm(); }, { note: 'The background and Boot stop moving.' }),
       toggle('Look for app updates', !s.noShelfCheck, async (v) => { await set('noShelfCheck', !v); if (v) A.readNewest(); }, { note: 'When you open Apps, it asks their website and GitHub which versions are newest.' })),
     h('section', null, h('h3', null, 'About'), h('dl', null, h('dt', null, 'DiceBoot'), h('dd', null, `version ${A.hello.version}`), h('dt', null, 'This PC'), h('dd', null, [A.hello.pc.name, A.hello.pc.model].filter(Boolean).join(', ')), h('dt', null, 'Windows'), h('dd', null, A.hello.pc.windows)),
       h('div.row', null, btn(A.askingNew ? 'Asking...' : 'Look for a new version', async () => { A.askingNew = true; A.draw(); try { A.newVersion = await ask('newer'); if (!A.newVersion.newer) A.toast(A.newVersion.newest ? 'You have the newest version.' : "Couldn't ask. Check the internet and try again.", !A.newVersion.newest); } catch (e) { A.toast(e.message, true); } A.askingNew = false; A.draw(); }, { icon: 'update', disabled: A.askingNew }), btn('GitHub', () => A.open('github'), { icon: 'out' })),

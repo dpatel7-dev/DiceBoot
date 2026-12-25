@@ -5,7 +5,7 @@ wrong in your own words, and Boot finds it, fixes what it can, and walks you thr
 It's also where your apps live: it's [Project CLI Access](https://github.com/dpatel7-dev/Project-CLI-Access) for
 Windows, without the terminal.
 
-![A desk with a PC on it. The drive inside glows red, the printer yellow, and it's raining on the monitor. Beside it: What's wrong? Your drive is almost full.](docs/desk.png)
+![A menu in big pixels, in front of green hills. Boot, a die in orange boots, stands on top and says: Your drive is almost full, and 2 more. Beside the menu is a list of power tools.](docs/home.png)
 
 ## Get it
 
@@ -26,10 +26,10 @@ off is a real loss of protection, so in that case DiceBoot isn't for that PC.
 
 - **Fix.** Type what's wrong however you'd say it (*my pritner wont work* is fine), or pick from 28 problems. DiceBoot checks
   the likely causes first, then gives you one step at a time and asks *Did that fix it?*
-- **Check-up.** Looks at 13 parts of your PC, from the drive to the clock, and tells you what matters in plain words. The desk shows it:
-  whatever needs you glows, and Boot hops over to it. Click any part to ask about just that.
+- **Check-up.** Looks at 13 parts of your PC, from the drive to the clock, and tells you what matters in plain words. Boot stands
+  on the menu and tells you the most important one.
 - **Apps.** Everything from Project CLI Access: get it, open it, update it, remove it. Anything `pca` already installed shows up too.
-- **Tools.** Ten small ones Windows doesn't have, or hides well:
+- **Power tools.** Ten small ones Windows doesn't have, or hides well:
 
 | | |
 | --- | --- |
@@ -45,11 +45,13 @@ off is a real loss of protection, so in that case DiceBoot isn't for that PC.
 | **What's using this file?** | for when it won't delete |
 
 - **Oops.** Everything DiceBoot changed, newest first, with Undo for whatever can be undone.
+- **Somewhere new every time.** Behind the menu is one of [DiceOS](https://github.com/dpatel7-dev/DiceOS)'s twelve moving worlds, with a different landscape each
+  time you open it. Shuffle goes somewhere else, and Detailed or Simple chooses how much is going on. Dark mode is night there.
 - **Report.** One click copies a short, plain summary to send to whoever usually helps you.
 
-![It won't print: 3 things are stuck waiting to print, with a button to clear them. Boot stands by the printer.](docs/printer.png)
+![It won't print: 3 things are stuck waiting to print, with a button to clear them. Autumn trees behind.](docs/printer.png)
 
-![The desk at night, with the tools beside it](docs/tools.png)
+![The same menu at night, in front of a city](docs/night.png)
 
 ![The shelf: a pixel animal for each app you have](docs/apps.png)
 
@@ -76,6 +78,7 @@ Nothing to install first: it builds with the C# compiler that's already in Windo
 powershell -ExecutionPolicy Bypass -File build.ps1 -Run     build it and open it
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test    run the tests
 powershell -ExecutionPolicy Bypass -File dev\serve.ps1      just the page, in a browser, with a made-up PC
+node dev/serve.mjs                                          the same, on a computer without Windows
 ```
 
 In VS Code, Ctrl + Shift + B builds and opens it.
@@ -83,10 +86,10 @@ In VS Code, Ctrl + Shift + B builds and opens it.
 | | |
 | --- | --- |
 | `src/` | the Windows side, in C#: checks (`Checks.cs`), what they mean (`Doctor.cs`), fixes (`Fixes.cs`), and the only things the page may ask for (`Bridge.cs`) |
-| `web/` | the window: the 3D desk (`desk.js`, `stage.js`), and everything Boot knows (`know.js`) |
+| `web/` | the window: the menu (`app.js`), Boot (`boot.js`), the worlds behind (`backdrop.js`, `worlds/`), and everything Boot knows (`know.js`) |
 | `tests/` | they change nothing on your PC |
 
 Want to teach Boot a new problem? Add it to `WRONG` in `web/know.js`: its name, the words people use for it, and the steps.
 
-MIT licence. It uses [three.js](https://threejs.org) (MIT), [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
-(its licence is in `lib/webview2`) and Rounded M+ (OFL, in `web/fonts`).
+MIT licence. The worlds come from DiceOS (MIT). It uses [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
+(its licence is in `lib/webview2`), [Pixelarticons](https://pixelarticons.com) (MIT, `web/icons-LICENSE.txt`), and the fonts Jersey 10 and IBM Plex Mono (OFL, in `web/fonts`).

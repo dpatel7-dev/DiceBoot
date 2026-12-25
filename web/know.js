@@ -1,4 +1,4 @@
-// What DiceBoot knows: the things on the desk, what goes wrong with them, what to try (easiest first),
+// What DiceBoot knows: the parts of a PC, what goes wrong with them, what to try (easiest first),
 // and how to understand "my wifi isnt working".
 //
 // A step is one of:
@@ -88,7 +88,7 @@ export const wrong = (id) => WRONG.find((w) => w.id === id);
 
 export const TOOLS = [
   { id: 'hogs', name: "What's slowing me down", icon: 'gauge', tone: 'teal', group: 'Speed and space', about: 'See which apps use the most, and close them.', words: 'task manager processes running cpu memory close end kill app slow' },
-  { id: 'startup', name: 'Starts by itself', icon: 'start', tone: 'teal', group: 'Speed and space', about: 'Choose which apps open when you turn on the PC.', words: 'startup boot autostart login start automatically' },
+  { id: 'startup', name: 'Starts by itself', icon: 'power', tone: 'teal', group: 'Speed and space', about: 'Choose which apps open when you turn on the PC.', words: 'startup boot autostart login start automatically' },
   { id: 'space', name: 'Space finder', icon: 'drive', tone: 'teal', group: 'Speed and space', about: 'Finds your biggest files, wherever they hide.', words: 'big large files folders disk storage treesize clean delete' },
   { id: 'pin', name: 'Keep on top', icon: 'pin', tone: 'iris', group: 'Windows and screen', about: 'A window stays in front of all the others.', keys: 'Ctrl + Alt + P', words: 'always on top pin window front float' },
   { id: 'arrange', name: 'Arrange windows', icon: 'windows', tone: 'iris', group: 'Windows and screen', about: 'Lines your open windows up side by side.', words: 'snap fancyzones zones split layout tile side' },

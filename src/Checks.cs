@@ -1,4 +1,4 @@
-// The measuring: one check for each thing on the desk. All of it only reads, as you, with no administrator.
+// The measuring: one check for each part of the PC. All of it only reads, as you, with no administrator.
 // The numbers go to Doctor.cs, which says what they mean.
 
 using System;

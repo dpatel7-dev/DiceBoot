@@ -1,5 +1,15 @@
 # What's new
 
+## 0.2.0
+
+A new look.
+
+- A clean pixel menu in place of the 3D desk, with the power tools in a box of their own beside it
+- Boot stands on the menu: blinks, looks about, marches during a check-up, and hops when something is fixed
+- Behind it, one of DiceOS's twelve animated worlds, picked at random with a new landscape every time. Shuffle for another
+- Detailed or simple backgrounds, one click to switch
+- The whole menu works from the keyboard: arrows, Enter and Esc
+
 ## 0.1.0
 
 The first one.

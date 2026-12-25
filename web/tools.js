@@ -1,4 +1,4 @@
-// The Tools tab: ten small tools, and every fix in one list. Each tool is one page that reads like a sentence.
+// The power tools: ten small tools, and every fix in one list. Each tool is one page that reads like a sentence.
 
 import { h, icon, btn, pick, toggle } from './ui.js';
 import { ask, on } from './host.js';
@@ -7,21 +7,20 @@ import { fixer } from './fix.js';
 
 export const size = (b) => (b >= 1e12 ? `${(b / 1099511627776).toFixed(1)} TB` : b >= 1073741824 ? `${(b / 1073741824).toFixed(b < 10737418240 ? 1 : 0)} GB` : b >= 1048576 ? `${Math.round(b / 1048576)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const T = {}; // what each tool is showing
-const back = (A) => h('button.link.backlink', { type: 'button', onclick: () => A.set({ tool: null, one: null, sure: null }) }, icon('back', 18), 'All tools');
-const head = (A, t) => [back(A), h('div.title', null, h('h2', null, t.name), h('p', null, t.about))];
+const head = (A, t) => [h('div.title', null, h('h2', null, t.name), h('p', null, t.about))];
 /** Ask, show that it's busy, and say what went wrong if it does. */
 async function get(A, what, w, o = {}) { const k = o.busy || what; if (T[`${k}…`]) return undefined; T[`${k}…`] = true; A.draw(); try { const r = await ask(what, w); if (r && r.said && !o.quiet) A.toast(r.said); return r; } catch (e) { A.toast(e.message, true); return undefined; } finally { T[`${k}…`] = false; A.draw(); } }
 const busy = (k) => !!T[`${k}…`];
 
 export function toolsTab(A) {
   const u = A.ui; if (u.tool === 'fixes') return fixes(A); if (u.tool) return PAGES[u.tool](A, tool(u.tool));
-  return [h('div.title', null, h('h2', null, 'Tools'), h('p', null, "Windows can't do these by itself, or hides them well.")),
+  return [h('div.title', null, h('h2', null, 'Power tools'), h('p', null, "Windows can't do these by itself, or hides them well.")),
     [...new Set(TOOLS.map((t) => t.group))].map((g) => h('section', null, h('h3', null, g), h('ul.tools', null, TOOLS.filter((t) => t.group === g).map((t) => h('li', { class: t.tone, 'data-key': t.id }, h('button', { type: 'button', onclick: () => A.tool(t.id) }, h('i', null, icon(t.icon, 24)), h('span', null, h('b', null, t.name), h('small', null, t.about)), t.keys && h('kbd', null, t.keys))))))),
-    h('section', null, h('h3', null, 'Repairs'), h('ul.tools', null, h('li.coral', { 'data-key': 'fixes' }, h('button', { type: 'button', onclick: () => A.tool('fixes') }, h('i', null, icon('wrench', 24)), h('span', null, h('b', null, 'Every fix'), h('small', null, `All ${A.hello.fixes.length} repairs in one list, if you know what you want.`))))))];
+    h('section', null, h('h3', null, 'Repairs'), h('ul.tools', null, h('li.coral', { 'data-key': 'fixes' }, h('button', { type: 'button', onclick: () => A.tool('fixes') }, h('i', null, icon('wrench', 24)), h('span', null, h('b', null, 'Every repair'), h('small', null, `All ${A.hello.fixes.length} repairs in one list, if you know what you want.`))))))];
 }
 
 function fixes(A) {
-  const l = A.hello.fixes, one = A.ui.one; return [back(A), h('div.title', null, h('h2', null, 'Every fix'), h('p', null, "Nothing starts until you press it. Not sure which? Tell Fix what's wrong instead.")),
+  const l = A.hello.fixes, one = A.ui.one; return [h('div.title', null, h('h2', null, 'Every repair'), h('p', null, "Nothing starts until you press it. Not sure which? Tell Boot what's wrong instead.")),
     [...new Set(l.map((f) => f.group))].map((g) => h('section', null, h('h3', null, g), h('ul.fixes', null, l.filter((f) => f.group === g).map((f) => { const open = one === f.id, r = A.runs[`x:${f.id}`]; return h('li', { class: open ? 'open' : '', 'data-key': f.id }, h('button.fixname', { type: 'button', 'aria-expanded': String(open), onclick: () => A.set({ one: open ? null : f.id, sure: null }) }, h('b', null, f.label), f.admin && icon('shield', 17), h('small', null, r && r.on ? 'Working...' : f.time)), open && h('div.fixmore', null, h('p', null, f.does), h('div.acts', null, fixer(A, `x:${f.id}`, f.id, { label: 'Do it' })))); }))))];
 }
 

@@ -19,8 +19,8 @@ jobs:
       - name: Build it and run the tests
         shell: powershell
         run: .\build.ps1 -Test
-      - name: Does Boot understand people?
-        run: node --test tests/know.test.mjs
+      - name: Does Boot understand people, and is the whole page there?
+        run: node --test tests/know.test.mjs tests/page.test.mjs
       - name: Install it, open it, update it, remove it
         shell: powershell
         run: .\tests\install.ps1

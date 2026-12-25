@@ -1,4 +1,4 @@
 {
   "files.exclude": { "out": true },
-  "search.exclude": { "web/vendor": true, "lib": true }
+  "search.exclude": { "web/worlds": true, "lib": true }
 }
