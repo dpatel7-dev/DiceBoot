@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="DiceBoot's logo: the black DiceOS die, with an orange power button on one side">
+
 # DiceBoot
 
 **Your PC, fixed by a die in boots.** DiceBoot is a Windows app for people who don't speak computer. Say what's

@@ -1,5 +1,11 @@
 # What's new
 
+## 0.3.0
+
+- A new logo: DiceOS's black die, with an orange power button on one side
+- A calmer window: one line for each thing in the menu, thinner edges, grey icons, and colour only where something needs you
+- Your PC's health is on the Check-up page, and Boot says the most important thing
+
 ## 0.2.0
 
 A new look.

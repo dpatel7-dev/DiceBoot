@@ -80,14 +80,11 @@ function saying() {
   return h('button.says', { type: 'button', 'data-key': 'says', disabled: full, onclick: () => goTab('check') }, text);
 }
 function menu() {
-  const looking = A.busy.size, full = looking > 3 || !Object.keys(A.parts).length, n = Object.keys(PARTS).length, all = A.found(), bad = all.some((f) => f.level === 'bad'), left = todo(), score = A.score, lit = full ? Math.round((n - looking) / n * 16) : Math.round(score / 100 * 16), news = late();
-  const row = (id, ic, about, badge) => h('li', { 'data-key': id }, h('button', { type: 'button', onclick: () => goTab(id) }, icon(ic, 24), h('span', null, h('b', null, PAGES[id][0]), h('small', null, about)), badge > 0 && h('em', null, String(badge))));
-  return [h('header.how-is-it', null, h('div', null, h('h1', { class: bad && !full ? 'coral' : '' }, full ? 'Checking...' : bad ? 'Needs a hand' : left ? 'Nearly there' : 'All good'), h('small', null, [A.hello.pc.name, A.hello.pc.windows].filter(Boolean).join(', '))),
-    h('div.battery', { class: full ? 'busy' : score < 55 ? 'low' : score < 90 ? 'mid' : '', role: 'img', 'aria-label': full ? 'Checking your PC' : `Health ${score} out of 100` }, Array.from({ length: 16 }, (_, i) => h('i', { class: i < lit ? 'on' : '' })))),
-  askBox(A, h('ul.menu', null, row('fix', 'wrench', 'Pick what is wrong, and go one step at a time'), row('check', 'heart', full ? 'Looking at 13 parts of your PC' : left ? `${left} ${left === 1 ? 'thing needs' : 'things need'} you` : 'All 13 parts are fine', left), row('apps', 'grid', news ? `${news} ${news === 1 ? 'update is' : 'updates are'} out` : 'Get them, open them, update them', news), row('oops', 'undo', 'Take back anything DiceBoot changed'), row('settings', 'gear', 'Look, background, shortcuts')))];
+  const left = todo(), news = late(), row = (id, ic, note, tone) => h('li', { 'data-key': id }, h('button', { type: 'button', onclick: () => goTab(id) }, icon(ic, 24), h('b', null, PAGES[id][0]), note && h('small', { class: tone }, note)));
+  return askBox(A, h('ul.menu', null, row('fix', 'wrench'), row('check', 'heart', A.busy.size > 3 ? 'checking' : left ? `${left} to look at` : '', 'coral'), row('apps', 'grid', news ? `${news} ${news === 1 ? 'update' : 'updates'}` : '', 'sun'), row('oops', 'undo', 'undo a change'), row('settings', 'gear')));
 }
 /** The other thing: the power tools. */
-const rail = () => h('aside.card.rail', { 'data-key': 'rail', 'aria-label': 'Power tools' }, h('h2', null, icon('tools', 24), 'Power tools'), h('ul.menu.small', null, TOOLS.map((t) => h('li', { 'data-key': t.id, class: t.tone }, h('button', { type: 'button', title: t.about, onclick: () => A.tool(t.id) }, icon(t.icon, 24), h('span', null, h('b', null, t.name))))), h('li.coral', { 'data-key': 'fixes' }, h('button', { type: 'button', title: `All ${A.hello.fixes.length} repairs in one list`, onclick: () => A.tool('fixes') }, icon('wrench', 24), h('span', null, h('b', null, 'Every repair'))))));
+const rail = () => h('aside.card.rail', { 'data-key': 'rail', 'aria-label': 'Power tools' }, h('h2', null, 'Power tools'), h('ul.menu.small', null, [...TOOLS.map((t) => [t.id, t.icon, t.name, t.about]), ['fixes', 'wrench', 'Every repair', `All ${A.hello.fixes.length} repairs in one list`]].map(([id, ic, name, about]) => h('li', { 'data-key': id }, h('button', { type: 'button', title: about, onclick: () => A.tool(id) }, icon(ic, 24), h('b', null, name))))));
 
 /** The way back: Menu / Power tools / Space finder. */
 function trail() {
@@ -101,12 +98,11 @@ function goTab(id) {
   if (id === 'apps') { A.readShelf(); if (!A.newest) A.readNewest(); } if (id === 'oops') A.readOops();
 }
 
-/** Along the bottom: the keys, and what's outside the window. */
+/** Along the bottom: where you are, and how much is going on there. */
 function bar() {
   const detail = !A.hello.settings.plain;
-  return h('footer.outer', null, h('p.keys', null, h('kbd', null, '↑ ↓'), ' choose ', h('kbd', null, 'Enter'), ' open ', h('kbd', null, 'Esc'), ' back'),
-    A.awake && A.awake.on && h('button.chip.staying', { type: 'button', 'data-key': 'awake', onclick: () => A.tool('awake') }, icon('awake', 24), 'Staying awake'),
-    h('div.outside', null, h('button.chip', { type: 'button', title: 'Go somewhere else', onclick: () => { A.world.shuffle(); draw(); } }, icon('shuffle', 24), A.world.name), h('button.chip', { type: 'button', role: 'switch', 'aria-checked': String(detail), title: 'Detailed or simple background', onclick: () => A.detail(!detail) }, icon('brush', 24), detail ? 'Detailed' : 'Simple')));
+  return h('footer.outer', null, A.awake && A.awake.on && h('button', { type: 'button', 'data-key': 'awake', onclick: () => A.tool('awake') }, icon('awake', 24), 'Staying awake'),
+    h('button', { type: 'button', 'data-key': 'world', title: 'Go somewhere else', onclick: () => { A.world.shuffle(); draw(); } }, icon('shuffle', 24), A.world.name), h('button', { type: 'button', 'data-key': 'detail', role: 'switch', 'aria-checked': String(detail), 'aria-label': 'Detailed background', title: detail ? 'Switch to a simple background' : 'Switch to a detailed background', onclick: () => A.detail(!detail) }, icon('brush', 24), detail ? 'Detailed' : 'Simple'));
 }
 /** Boot is drawn by hand, so the page puts the canvas back whenever it makes a new place to stand. */
 function stand() { const b = document.querySelector('.boot'); if (b && !b.contains(A.boot.canvas)) b.append(A.boot.canvas); }

@@ -1,6 +1,5 @@
 // Pixel things: Boot (the Dice die, in boots), and how to draw a picture made of letters, like the animals on the shelf.
 
-/* boot:start (dev/make-icon.ps1 makes the app's icon from these lines) */
 export const BOOT = [
   '...KKKKKKKKKKKK...',
   '..KTTTTTTTTTTKSK..',
@@ -21,7 +20,6 @@ export const BOOT = [
   '.BBBBB...BBBBB....',
 ];
 export const BOOT_INK = { K: '#14161f', D: '#2a2e3d', T: '#454b61', S: '#1d202c', W: '#ffffff', O: '#f2a81d', B: '#8a5410' };
-/* boot:end */
 
 /** Draw a picture made of letters. Empty rows and columns round the edge are left off, so everything sits level. */
 export function sprite(cv, grid, ink, scale = 4) {

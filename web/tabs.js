@@ -7,11 +7,13 @@ import { APPS } from './shelf.js';
 import { foundCard, runFix, start, fixInfo, restartBox } from './fix.js';
 
 // ── Check-up ──
+/** How healthy the PC is, as a battery. */
+const battery = (A) => h('div.battery', { class: A.score < 55 ? 'low' : A.score < 90 ? 'mid' : '', role: 'img', 'aria-label': `Health ${A.score} out of 100` }, Array.from({ length: 16 }, (_, i) => h('i', { class: i < Math.round(A.score / 100 * 16) ? 'on' : '' })));
 const ORDER = { bad: 0, warn: 1, info: 2, good: 3 };
 export function checkTab(A) {
   const u = A.ui; if (u.part) return partPage(A, u.part);
   const all = A.found().sort((a, b) => ORDER[a.level] - ORDER[b.level]), todo = all.filter((f) => f.level !== 'good'), good = all.filter((f) => f.level === 'good'), easy = todo.filter((f) => f.easy && f.fix && !(A.runs[`f:${f.id}`] || {}).ok), looking = A.busy.size > 0, names = Object.keys(PARTS);
-  return [h('div.title', null, h('h2', null, 'Check-up'), h('p', null, looking ? `Looking at ${A.busy.size === 1 ? PARTS[[...A.busy][0]].name.toLowerCase() : `${A.busy.size} things`}...` : A.lookedAt ? `Boot looked at ${names.length} things ${ago(A.lookedAt)}.` : "Boot hasn't looked yet.")),
+  return [h('div.title.with', null, h('div', null, h('h2', null, 'Check-up'), h('p', null, looking ? `Looking at ${A.busy.size === 1 ? PARTS[[...A.busy][0]].name.toLowerCase() : `${A.busy.size} things`}...` : A.lookedAt ? `Boot looked at ${names.length} things ${ago(A.lookedAt)}.` : "Boot hasn't looked yet.")), !looking && all.length > 0 && battery(A)),
     easy.length > 1 && h('div.easy', null, h('p', null, h('b', null, `${easy.length} of these are quick`), 'You can undo each one in Oops.'), btn('Fix them', async () => { for (const f of easy) await runFix(A, `f:${f.id}`, f.fix, { arg: f.arg, part: f.part }); }, { kind: 'main', icon: 'wrench' })),
     todo.length ? h('div.founds', null, todo.map((f) => foundCard(A, f))) : !looking && good.length > 0 && h('div.won.small', null, h('img', { src: A.pic('boot'), alt: '', width: 102 }), h('h3', null, 'Nothing to fix'), h('p', null, 'Your PC is in good shape.')),
     good.length > 0 && h('section', null, h('h3', null, `${good.length === 1 ? 'One thing is' : `${good.length} things are`} fine`), h('ul.goods', null, good.map((f) => h('li', { 'data-key': f.id }, h('button', { type: 'button', onclick: () => A.look(f.part) }, icon(PARTS[f.part].icon, 22), h('b', null, f.title), h('small', null, f.why)))))),
