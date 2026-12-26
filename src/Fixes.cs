@@ -52,6 +52,8 @@ namespace DiceBoot
             new Fix { Id = "net.reset", Group = "Internet", Admin = true, Label = "Reset the network", Time = "30 seconds, then a restart", Does = "Puts Windows' network settings back to how they came. Your Wi-Fi passwords stay.", Ask = "If someone set up a fixed address or a work network on this PC, it may need setting up again.", Run = ResetNetwork },
             new Fix { Id = "audio.restart", Group = "Sound", Admin = true, Label = "Restart the sound", Time = "10 seconds", Does = "Stops and starts the part of Windows that plays sound.", Run = s => { s("Restarting the sound", -1); Service("Audiosrv", false); Service("AudioEndpointBuilder", false); Service("AudioEndpointBuilder", true); Service("Audiosrv", true); return Checks.Running("Audiosrv") == true ? new Done(true, "The sound has restarted. Try playing something.") : new Done(false, "The sound didn't start again. Restarting the PC usually does it."); } },
             new Fix { Id = "spooler.clear", Group = "Printer", Admin = true, Label = "Clear stuck printing", Time = "10 seconds", Does = "Throws away everything waiting to print and starts printing fresh.", Ask = "Anything waiting to print will be cancelled. Print it again after.", Run = ClearPrinting },
+            new Fix { Id = "gear.restart", Group = "Devices", Admin = true, Label = "Reconnect USB devices", Time = "10 seconds", Does = "The same as unplugging every USB mouse and keyboard and plugging them back in. They stop for a moment.", Run = Reconnect },
+            new Fix { Id = "usb.awake", Group = "Devices", Label = "Keep USB devices awake", Time = "Right away", Undo = true, Does = "Stops Windows switching off USB things to save power. Good for a mouse, keyboard or headset that keeps dropping out. A laptop's battery runs down a little faster.", Run = KeepUsb },
             new Fix { Id = "bluetooth.restart", Group = "Devices", Admin = true, Label = "Restart Bluetooth", Time = "10 seconds", Does = "Stops and starts Bluetooth, so headphones and mice can connect again.", Run = s => { s("Restarting Bluetooth", -1); if (Checks.Running("bthserv") == null) return new Done(false, "This PC doesn't have Bluetooth."); Service("bthserv", false); Service("bthserv", true); return Checks.Running("bthserv") == true ? new Done(true, "Bluetooth has restarted. Turn your device off and on, and it should connect.") : new Done(false, "Bluetooth didn't start again. Restart the PC."); } },
             new Fix { Id = "time.sync", Group = "Windows", Admin = true, Label = "Set the clock right", Time = "10 seconds", Does = "Asks the internet what time it is and sets the clock.", Run = SyncClock },
             new Fix { Id = "firewall.on", Group = "Safety", Admin = true, Label = "Turn the firewall on", Time = "Right away", Does = "Keeps strangers on the network out of your PC.", Run = s => { s("Turning it on", -1); return Shell.Run(Paths.Sys("netsh.exe"), "advfirewall set allprofiles state on", 30).Code == 0 ? new Done(true, "The firewall is on.") : new Done(false, "Windows wouldn't turn it on. If this is a work or school PC, they may look after it."); } },
@@ -109,6 +111,22 @@ namespace DiceBoot
             var b = Bin(); if (b.Num("items", 0) == 0) return new Done(true, "The Recycle Bin is already empty.");
             say("Emptying it", -1); int r = SHEmptyRecycleBin(IntPtr.Zero, null, 7); if (r != 0) return new Done(false, "Windows couldn't empty all of it. Something in it may be open.");
             Oops.Add("Emptied the Recycle Bin", Words.Count((int)b.Num("items", 0), "thing") + ", " + Words.Size(b.Num("bytes", 0)) + "."); return new Done(true, "Empty. That freed " + Words.Size(b.Num("bytes", 0)) + ".");
+        }
+
+        static Done Reconnect(Say say)
+        {
+            var ids = new List<string>(); foreach (var d in Wmi.Cim("SELECT DeviceID FROM Win32_PnPEntity WHERE PNPClass = 'HIDClass' AND Present = TRUE", "DeviceID")) if (Regex.IsMatch(d.Str("DeviceID"), @"^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}[\w&\\.-]*$", RegexOptions.IgnoreCase)) ids.Add(d.Str("DeviceID"));
+            if (ids.Count == 0) return new Done(false, "Windows can't see any USB mouse or keyboard. Try another socket."); int ok = 0; bool again = false;
+            for (int i = 0; i < ids.Count; i++) { say("Reconnecting", i * 100 / ids.Count); var r = Shell.Run(Paths.Sys("pnputil.exe"), "/restart-device \"" + ids[i] + "\"", 20); if (r.Code == 0 || r.Code == 3010) ok++; if (r.Code == 3010) again = true; }
+            return ok == 0 ? new Done(false, "Windows wouldn't reconnect them. Unplug them and plug them back in instead.") : new Done(true, "Reconnected. Give them a few seconds.", again);
+        }
+
+        const string UsbGroup = "2a737441-1930-4402-8d77-b2bebba308a3", UsbSetting = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226";
+        public static void UsbSleep(int ac, int dc) { foreach (var a in new[] { "/setacvalueindex SCHEME_CURRENT " + UsbGroup + " " + UsbSetting + " " + (ac == 0 ? 0 : 1), "/setdcvalueindex SCHEME_CURRENT " + UsbGroup + " " + UsbSetting + " " + (dc == 0 ? 0 : 1), "/setactive SCHEME_CURRENT" }) if (Shell.Run(Paths.Sys("powercfg.exe"), a, 15).Code != 0) throw new Oh("Windows didn't take that change."); }
+        static Done KeepUsb(Say say)
+        {
+            var m = Regex.Matches(Shell.Run(Paths.Sys("powercfg.exe"), "/q SCHEME_CURRENT " + UsbGroup + " " + UsbSetting, 15).Out, @"0x([0-9a-f]{8})\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline); int n = m.Count, ac = n > 1 ? Convert.ToInt32(m[n - 2].Groups[1].Value, 16) : 1, dc = n > 1 ? Convert.ToInt32(m[n - 1].Groups[1].Value, 16) : 1;
+            if (ac == 0 && dc == 0) return new Done(true, "USB devices were already kept awake."); UsbSleep(0, 0); Oops.Add("Kept USB devices awake", "Windows doesn't switch them off to save power.", "usbsleep", new Map { { "ac", ac }, { "dc", dc } }); return new Done(true, "Windows won't switch them off any more.");
         }
 
         static Done Unmute(Say say)

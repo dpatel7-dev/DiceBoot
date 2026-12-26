@@ -30,6 +30,9 @@ off is a real loss of protection, so in that case DiceBoot isn't for that PC.
   the likely causes first, then gives you one step at a time and asks *Did that fix it?*
 - **Check-up.** Looks at 13 parts of your PC, from the drive to the clock, and tells you what matters in plain words. Boot stands
   on the menu and tells you the most important one.
+- **My gear.** Your mice, keyboards, speakers, microphones and controllers. DiceBoot gets the maker's own software (G HUB, Synapse, iCUE...), tests
+  them (does the mouse report as often as it says? does a button double click by itself?), and manages what it can: battery, DPI and report rate on
+  Logitech mice, lights on keyboards that speak [VIA](https://usevia.app), and Windows' own settings for the rest.
 - **Apps.** Everything from Project CLI Access: get it, open it, update it, remove it. Anything `pca` already installed shows up too.
 - **Power tools.** Ten small ones Windows doesn't have, or hides well:
 
@@ -53,6 +56,8 @@ off is a real loss of protection, so in that case DiceBoot isn't for that PC.
 
 ![It won't print: 3 things are stuck waiting to print, with a button to clear them. Autumn trees behind.](docs/printer.png)
 
+![A G305 mouse's page: battery 70%, a slider for its speed, and how often it reports](docs/gear.png)
+
 ![The same menu at night, in front of a city](docs/night.png)
 
 ![The shelf: a pixel animal for each app you have](docs/apps.png)
@@ -64,8 +69,9 @@ off is a real loss of protection, so in that case DiceBoot isn't for that PC.
 - **It uses Windows' own repair tools** (the ones a technician would type), and says what each does and how long it takes before you press it.
 - **It's careful with your files.** *Clear out old leftovers* only touches temporary files nobody has used for two days. Space finder moves a file to
   the Recycle Bin, and only when you ask. The one thing that deletes for good is *Empty the Recycle Bin*, and it checks with you first.
-- **Nothing about you or your PC is sent anywhere.** It goes online to see if the internet works, what time it is, whether apps
+- **Nothing about you or your PC is sent anywhere.** It goes online to see if the internet works, what time it is, whether it or your apps
   have newer versions, and to get the ones you ask for.
+- **It updates itself** from this page, after you close it. Settings has a switch for that.
 - **It can't fix everything.** Broken hardware is broken. DiceBoot tells you when it's time for a repair shop.
 
 ## Remove it
@@ -87,11 +93,12 @@ In VS Code, Ctrl + Shift + B builds and opens it.
 
 | | |
 | --- | --- |
-| `src/` | the Windows side, in C#: checks (`Checks.cs`), what they mean (`Doctor.cs`), fixes (`Fixes.cs`), and the only things the page may ask for (`Bridge.cs`) |
-| `web/` | the window: the menu (`app.js`), Boot (`boot.js`), the worlds behind (`backdrop.js`, `worlds/`), and everything Boot knows (`know.js`) |
+| `src/` | the Windows side, in C#: checks (`Checks.cs`), what they mean (`Doctor.cs`), fixes (`Fixes.cs`), your gear (`Gear.cs`, `Hid.cs`, `Logitech.cs`, `Via.cs`), and the only things the page may ask for (`Bridge.cs`) |
+| `web/` | the window: the menu (`app.js`), Boot (`boot.js`), the worlds behind (`backdrop.js`, `worlds/`), your gear (`gear.js`), and everything Boot knows (`know.js`) |
 | `tests/` | they change nothing on your PC |
 
 Want to teach Boot a new problem? Add it to `WRONG` in `web/know.js`: its name, the words people use for it, and the steps.
 
 MIT licence. The worlds come from DiceOS (MIT). It uses [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
 (its licence is in `lib/webview2`), [Pixelarticons](https://pixelarticons.com) (MIT, `web/icons-LICENSE.txt`), and the fonts Jersey 10 and IBM Plex Mono (OFL, in `web/fonts`).
+How Logitech's devices talk was worked out by [Solaar](https://github.com/pwr-Solaar/Solaar) and [libratbag](https://github.com/libratbag/libratbag); DiceBoot's code for it is its own.

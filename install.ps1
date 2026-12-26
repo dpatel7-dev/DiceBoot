@@ -12,7 +12,7 @@
 # Run it again to update. To remove it: Settings, Apps, Installed apps, DiceBoot, Uninstall.
 #
 # For testing: DICEBOOT_SOURCE (a folder with the code, instead of GitHub), DICEBOOT_DIR (another place to put it),
-# DICEBOOT_NO_SHORTCUTS=1 (no shortcuts and no line in Installed apps), DICEBOOT_OPEN=0 (don't open it at the end).
+# DICEBOOT_QUIET=1 (give up if DiceBoot is open, instead of closing it), DICEBOOT_NO_SHORTCUTS=1 (no shortcuts and no line in Installed apps), DICEBOOT_OPEN=0 (don't open it at the end).
 
 & {
   $ErrorActionPreference = 'Stop'
@@ -42,6 +42,9 @@
     $said = & (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $src 'build.ps1') -Out "$tmp\built"
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$tmp\built\DiceBoot.exe")) { throw "DiceBoot didn't build. $($said -join ' ')" }
     Copy-Item (Join-Path $src 'uninstall.ps1') "$tmp\built"
+
+    # updating by itself: it was just closed. If it's been opened again by now, leave it be: there's always next time
+    if ($env:DICEBOOT_QUIET -eq '1') { for ($i = 0; $i -lt 20 -and @(Get-Process DiceBoot -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }); $i++) { Start-Sleep -Milliseconds 250 }; if (@(Get-Process DiceBoot -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })) { Say 'DiceBoot is open, so it updates another time'; return } }
 
     # if it's open, ask it to close, the way its own X does
     $mine = { @(Get-Process DiceBoot -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) }

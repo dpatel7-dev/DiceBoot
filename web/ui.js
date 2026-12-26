@@ -23,7 +23,7 @@ export function h(tag, props, ...kids) {
 function add(el, kids) { for (const k of kids) { if (k === null || k === undefined || k === false || k === '') continue; if (Array.isArray(k)) add(el, k); else el.append(k.nodeType ? k : document.createTextNode(k)); } }
 
 // clicks and typing are heard once, at the top, and passed to whoever they're for
-for (const type of ['click', 'input', 'change', 'keydown', 'submit', 'dragstart', 'dragover', 'drop', 'dragend', 'toggle', 'pointerover', 'focusin']) document.addEventListener(type, (e) => { for (let n = e.target; n && n !== document; n = n.parentNode) if (n._on && n._on[type]) { if (type === 'click' && n.disabled) return; n._on[type](e, n); if (e.cancelBubble) return; } }, type === 'toggle');
+for (const type of ['click', 'input', 'change', 'keydown', 'submit', 'dragstart', 'dragover', 'drop', 'dragend', 'toggle', 'pointerover', 'focusin', 'mousedown', 'mouseup', 'contextmenu', 'auxclick']) document.addEventListener(type, (e) => { for (let n = e.target; n && n !== document; n = n.parentNode) if (n._on && n._on[type]) { if (type === 'click' && n.disabled) return; n._on[type](e, n); if (e.cancelBubble) return; } }, type === 'toggle');
 
 /** Make `old` look like `next`, changing as little as possible. */
 export function morph(old, next) {

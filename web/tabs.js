@@ -67,15 +67,16 @@ export function oopsTab(A) {
 export function settingsTab(A) {
   const s = A.hello.settings, n = A.newVersion, set = async (key, value) => { try { A.hello.settings = await ask('set', { key, value }); } catch (e) { A.toast(e.message, true); } A.draw(); };
   return [h('div.title', null, h('h2', null, 'Settings')),
-    n && n.newer && h('div.easy', null, h('p', null, h('b', null, `DiceBoot ${n.newest} is out`), 'It closes, updates, and opens again.'), btn('Update', async () => { A.toast('Updating. DiceBoot opens again when it\'s done.'); try { await ask('update'); } catch (e) { A.toast(e.message, true); } }, { kind: 'main', icon: 'get' })),
+    n && n.newer && h('div.easy', null, h('p', null, h('b', null, `DiceBoot ${n.newest} is out`), A.later ? 'It goes in by itself when you close DiceBoot.' : 'It closes, updates, and opens again.'), btn('Update now', () => A.update(), { kind: 'main', icon: 'get' })),
     h('p.big', null, 'Look ', pick(A.hello.look, [['auto', 'like Windows'], ['light', 'light'], ['dark', 'dark']], (v) => A.setLook(v), { tone: 'iris', label: 'Look' }), '.'),
     h('section', null, h('h3', null, 'How it behaves'),
       toggle('Shortcuts in every app', !s.noKeys, (v) => set('noKeys', !v), { note: 'Ctrl + Alt + P keeps a window on top. Ctrl + Alt + C picks a colour. While DiceBoot is open.' }),
       toggle('Detailed backgrounds', !s.plain, (v) => A.detail(v), { note: 'Painted by hand, with small things going on if you watch. Off is simpler, and easier on an old PC.' }),
       toggle('Hold still', !!s.calm, async (v) => { await set('calm', v); A.calm(); }, { note: 'The background and Boot stop moving.' }),
+      toggle('Update DiceBoot by itself', !s.noAuto, async (v) => { await set('noAuto', !v); if (v) A.lookForNew(); else { A.later = false; A.draw(); } }, { note: 'It looks on GitHub when it opens, and puts a new version in after you close it.' }),
       toggle('Look for app updates', !s.noShelfCheck, async (v) => { await set('noShelfCheck', !v); if (v) A.readNewest(); }, { note: 'When you open Apps, it asks their website and GitHub which versions are newest.' })),
     h('section', null, h('h3', null, 'About'), h('dl', null, h('dt', null, 'DiceBoot'), h('dd', null, `version ${A.hello.version}`), h('dt', null, 'This PC'), h('dd', null, [A.hello.pc.name, A.hello.pc.model].filter(Boolean).join(', ')), h('dt', null, 'Windows'), h('dd', null, A.hello.pc.windows)),
-      h('div.row', null, btn(A.askingNew ? 'Asking...' : 'Look for a new version', async () => { A.askingNew = true; A.draw(); try { A.newVersion = await ask('newer'); if (!A.newVersion.newer) A.toast(A.newVersion.newest ? 'You have the newest version.' : "Couldn't ask. Check the internet and try again.", !A.newVersion.newest); } catch (e) { A.toast(e.message, true); } A.askingNew = false; A.draw(); }, { icon: 'update', disabled: A.askingNew }), btn('GitHub', () => A.open('github'), { icon: 'out' })),
+      h('div.row', null, btn(A.askingNew ? 'Asking...' : 'Look for a new version', async () => { A.askingNew = true; A.draw(); try { await A.lookForNew(false); if (A.newVersion && !A.newVersion.newer) A.toast(A.newVersion.newest ? 'You have the newest version.' : "Couldn't ask. Check the internet and try again.", !A.newVersion.newest); } catch (e) { A.toast(e.message, true); } A.askingNew = false; A.draw(); }, { icon: 'update', disabled: A.askingNew }), btn('GitHub', () => A.open('github'), { icon: 'out' })),
       h('p.foot', null, 'DiceBoot looks at your PC on your PC. Nothing about you or it is sent anywhere.'))];
 }
 export { fixInfo };

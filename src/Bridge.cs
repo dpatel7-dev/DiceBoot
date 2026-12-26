@@ -46,10 +46,26 @@ namespace DiceBoot
             can["awake"] = w => OnWindow(() => Awake.Now()); can["awake.set"] = w => OnWindow(() => Awake.Set((int)w.Num("minutes", 0)));
             can["colour"] = w => OnWindow(() => { var s = form.WindowState; form.WindowState = FormWindowState.Minimized; System.Threading.Thread.Sleep(280); try { return new Map { { "colour", Dropper_.Pick() } }; } finally { form.WindowState = s; form.Activate(); } });
 
+            can["gear"] = w => new Map { { "things", Gear.List() }, { "makers", Gear.Names() }, { "inputs", Inputs.Look() } }; can["gear.one"] = w => Gear.One(w.Str("id")); can["gear.set"] = w => Gear.Set(w.Str("id"), w.Str("what"), (int)w.Num("a", 0), (int)w.Num("b", 0)); can["gear.maker"] = w => Gear.Choose(w.Str("id"), w.Str("maker"));
+            can["gear.install"] = w => { var id = w.Str("app"); return Gear.Install(id, t => post(new Map { { "event", "gear" }, { "app", id }, { "text", t } })); }; can["gear.open"] = w => Gear.OpenApp(w.Str("app")); can["gear.web"] = w => Gear.Website(w.Str("app"));
+            can["inputs.set"] = w => Inputs.Set(w.Str("key"), (int)w.Num("value", 0), true); can["rate"] = w => { if (w.Yes("on")) RateTest.Start(post); else RateTest.Stop(); return true; };
+
             can["look"] = w => { Settings.SetLook(w.Str("look")); OnWindow(() => { form.Paint_(); return true; }); return new Map { { "look", Settings.Look }, { "dark", Settings.Dark } }; };
-            can["set"] = w => { var k = w.Str("key"); if (k != "plain" && k != "noKeys" && k != "calm" && k != "noShelfCheck") throw new Oh("DiceBoot doesn't have that setting."); bool on = w.Yes("value"); Settings.Set(k, on); if (k == "noKeys" && !OnWindow(() => form.HotKeys(!on))) throw new Oh("Another app is already using one of those shortcuts, so that one won't work here."); return Settings.All(); };
+            can["set"] = w => { var k = w.Str("key"); if (k != "plain" && k != "noKeys" && k != "calm" && k != "noShelfCheck" && k != "noAuto") throw new Oh("DiceBoot doesn't have that setting."); bool on = w.Yes("value"); Settings.Set(k, on); if (k == "noKeys" && !OnWindow(() => form.HotKeys(!on))) throw new Oh("Another app is already using one of those shortcuts, so that one won't work here."); if (k == "noAuto" && on) UpdateOnClose = false; return Settings.All(); };
             can["newer"] = w => { var v = Net.Text(Repo + "VERSION", 5000); v = v == null ? "" : v.Trim(); return new Map { { "newest", v }, { "newer", Regex.IsMatch(v, @"^\d+\.\d+\.\d+$") && Shelf.Newer(v, Version) } }; };
-            can["update"] = w => { Process.Start(new ProcessStartInfo(Paths.PowerShell, "-NoProfile -ExecutionPolicy Bypass -Command \"[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072; $env:DICEBOOT_OPEN='1'; $s=irm '" + Repo + "install.ps1'; iex $s\"") { UseShellExecute = false }).Dispose(); OnWindow(() => { form.BeginInvoke((Action)form.Close); return true; }); return true; };
+            can["update.onclose"] = w => { UpdateOnClose = IsInstalled && !Settings.All().Yes("noAuto"); return UpdateOnClose; };
+            can["update"] = w => { UpdateOnClose = false; Update(true); OnWindow(() => { form.BeginInvoke((Action)form.Close); return true; }); return true; };
+        }
+
+        /// <summary>A newer version is out, and it goes in after DiceBoot closes.</summary>
+        public static bool UpdateOnClose;
+        /// <summary>Only the installed one updates itself, never a copy somebody is working on.</summary>
+        static bool IsInstalled { get { var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\DiceBoot"); return string.Equals(Paths.App.TrimEnd('\\'), d, StringComparison.OrdinalIgnoreCase); } }
+        /// <summary>Run DiceBoot's own installer. Quietly: no window, nothing opens afterwards, and it gives up if DiceBoot has been opened again.</summary>
+        public static void Update(bool open)
+        {
+            var s = new ProcessStartInfo(Paths.PowerShell, "-NoProfile -ExecutionPolicy Bypass -Command \"[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072; $s=irm '" + Repo + "install.ps1'; iex $s\"") { UseShellExecute = false, CreateNoWindow = !open };
+            s.EnvironmentVariables["DICEBOOT_OPEN"] = open ? "1" : "0"; s.EnvironmentVariables["DICEBOOT_QUIET"] = open ? "0" : "1"; s.WorkingDirectory = Path.GetTempPath(); Process.Start(s).Dispose();
         }
 
         /// <summary>A message from the page: do it off the window's thread, then answer.</summary>

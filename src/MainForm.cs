@@ -33,7 +33,7 @@ namespace DiceBoot
             view.Dock = DockStyle.Fill; Controls.Add(view);
             bridge = new Bridge(this, Post); Paint_();
             Load += async (s, e) => await Begin();
-            FormClosed += (s, e) => { Windows_.UnpinAll(); Awake.Set(0); };
+            FormClosed += (s, e) => { Windows_.UnpinAll(); Awake.Set(0); RateTest.Stop(); if (Bridge.UpdateOnClose && e.CloseReason != CloseReason.WindowsShutDown) try { Bridge.Update(false); } catch { } };
         }
 
         async Task Begin()
@@ -64,6 +64,7 @@ namespace DiceBoot
             c.Navigate(Here + "index.html" + Query());
             HotKeys(!Settings.All().Yes("noKeys"));
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += LookChanged;
+            if (Array.IndexOf(args, "--shot") < 0) System.Threading.ThreadPool.QueueUserWorkItem(x => { try { Gear.Again(); } catch { } });
             await Shot();
         }
         string Query() { int i = Array.IndexOf(args, "--page"); return i >= 0 && i + 1 < args.Length ? "?" + args[i + 1] : ""; }

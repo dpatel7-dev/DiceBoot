@@ -43,11 +43,11 @@ export function foundCard(A, f, o = {}) {
 
 // ── "What's wrong?" ──
 const COMMON = ['slow', 'internet', 'sound', 'printer', 'space', 'crash', 'taskbar', 'virus', 'mouse', 'bluetooth', 'screen', 'updates'];
-const KIND = { wrong: 'Fix it together', tool: 'Tool', place: 'Opens Windows settings', fix: 'Repair', app: 'App' };
+const KIND = { wrong: 'Fix it together', tool: 'Tool', place: 'Opens Windows settings', fix: 'Repair', app: 'App', gear: 'Manage and test' };
 /** The box you say it in. Its answers take the place of whatever else was going to be under it. */
 export function askBox(A, under) {
   const say = A.ui.say || '', on = say.trim().length > 1, hits = on ? find(say, [...A.hello.fixes.map((f) => ({ kind: 'fix', id: f.id, title: f.label, icon: 'wrench', about: f.does, lean: 0.85 })), ...A.shelfWords()]) : [];
-  const go = (x) => { A.ui.say = ''; ({ wrong: () => start(A, x.id), tool: () => A.tool(x.id), place: () => { A.open(x.id); A.draw(); }, fix: () => A.set({ tab: 'tools', tool: 'fixes', one: x.id }), app: () => { A.set({ tab: 'apps', app: x.id }); } })[x.kind](); };
+  const go = (x) => { A.ui.say = ''; ({ wrong: () => start(A, x.id), tool: () => A.tool(x.id), place: () => { A.open(x.id); A.draw(); }, fix: () => A.set({ tab: 'tools', tool: 'fixes', one: x.id }), app: () => { A.set({ tab: 'apps', app: x.id }); }, gear: () => A.goTab('gear') })[x.kind](); };
   return [h('label.ask', null, h('i', null, '>'), h('input', { id: 'say', type: 'text', 'aria-label': "What's wrong?", placeholder: "What's wrong? Try: my wifi is slow", autocomplete: 'off', spellcheck: 'false', value: say, oninput: (e) => A.set({ say: e.target.value }), onkeydown: (e) => { if (e.key === 'Enter' && hits[0]) go(hits[0]); else if (e.key === 'Escape' && say) { A.set({ say: '' }); e.stopPropagation(); e.target.value = ''; } } }), say && h('button.icon', { type: 'button', 'aria-label': 'Clear', onclick: () => { A.set({ say: '' }); const i = document.getElementById('say'); i.value = ''; i.focus(); } }, icon('x', 18))),
     !on ? under : hits.length ? h('ul.menu.hits', null, hits.map((x, i) => h('li', { 'data-key': `${x.kind}${x.id}` }, h('button', { type: 'button', class: i ? '' : 'first', onclick: () => go(x) }, icon(x.icon, 24), h('b', null, x.title), h('small', null, KIND[x.kind])))))
       : h('div.empty', null, h('p', null, "Boot doesn't know that one. Try one simple word, like sound or printer."), h('div.row', null, btn('Ask Microsoft', () => A.open('gethelp'), { icon: 'out' }), btn('Check everything', () => { A.set({ say: '' }); A.goTab('check'); A.check(); }, { icon: 'heart' })))];

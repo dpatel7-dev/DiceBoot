@@ -37,6 +37,7 @@ namespace DiceBoot
                 Try("Boot's opinions", Opinions); Try("the internet, link by link", Internet); Try("everything it offers exists", Offers);
                 Try("new names", Names); Try("renaming, and back again", Renaming); Try("clearing out leftovers", Sweeping); Try("smaller pictures", Pictures); Try("what's using a file", Using); Try("arranging windows", Arranging);
                 Try("the Oops list", OopsList); Try("words for Windows", Words_); Try("which version is newer", Versions); Try("the administrator's helper", Helper); Try("settings", Settings_);
+                Try("whose is it", Whose); Try("a pretend G305", G305); Try("a pretend VIA keyboard", ViaBoard); Try("counting a mouse's reports", Reports); Try("getting software", Software); Try("the gear on this PC", ThisGear);
                 Try("a look at this very PC", ThisPc); if (Environment.GetEnvironmentVariable("CI") == "true") Try("the startup list", StartupList);
             }
             finally { try { Directory.Delete(home, true); } catch { } }
@@ -172,6 +173,71 @@ namespace DiceBoot
             var heard = new List<string>(); var d = Admin.Run(Fixes.Get("test.echo"), (t, n) => heard.Add(t + n), false); if (Admin.IsOne) { Ok(d.Ok && d.Restart, "it did it"); Same(d.Said, "It heard you.", "its words came back"); Ok(heard.Contains("Halfway50"), "and how it was going"); } else { Ok(!d.Ok, "without an administrator it does nothing"); Same(d.Said, "This fix needs an administrator.", "and says why"); }
         }
         static void Settings_() { Settings.Set("calm", true); Ok(Settings.All().Yes("calm"), "it remembers"); File.WriteAllText(Path.Combine(Paths.Home, "settings.json"), "???"); Same(Settings.All().Count, 0, "a broken file is a fresh start"); Same(Settings.Look, "auto", "like Windows at first"); Settings.SetLook("dark"); Ok(Settings.Look == "dark" && Settings.Dark, "dark"); Ok(Says(() => Settings.SetLook("pink"), "auto, light or dark"), "only looks that exist"); var m = Json.Read("{\"a\":{\"b\":[1,\"x\"]},\"n\":2.5}"); Same(m.Sub("a").Items("b").Count, 2, "lists in things"); Same(m.Num("n", 0), 2.5, "numbers"); Same(Json.Read("[1]").Count, 0, "not a thing"); }
+
+        // ── my gear ──
+        static void Whose()
+        {
+            Func<int, int, string, string> at = (v, p, n) => { var m = Gear.MakerOf(v, p, n); return m == null ? "" : m.Id + "/" + m.App; };
+            Same(at(0x046d, 0xc53f, "G305 LIGHTSPEED Wireless Gaming Mouse"), "logitech/ghub", "a G305 wants G HUB"); Same(at(0x046d, 0xb034, "MX Master 3S"), "logitech/options", "an MX Master wants Options+"); Same(at(0x362d, 0x1700, "Keyboard"), "montech/montech", "the MKey PRO, by its number"); Same(at(0x258a, 0x010c, "Montech MKey TKL"), "montech/montech-tkl", "a Montech, by its name");
+            Same(at(0x258a, 0x010c, "Gaming Keyboard"), "", "one that won't say isn't guessed at"); Same(Gear.MakerOf(0x258a, 0x010c, "Gaming Keyboard", "montech").App, "montech", "until you say"); Same(Gear.MakerOf(0x258a, 1, "Office Keyboard", "logitech").App, "options", "whichever you say"); Same(at(0x1532, 0x84, "Razer DeathAdder V2"), "razer/razer", "Razer"); Same(at(0, 0, "Speakers (Logitech G560 Gaming Speaker)"), "logitech/ghub", "speakers, by name"); Same(at(0x0fd9, 0x86, "Cam Link 4K"), "elgato/camerahub", "Elgato has a few");
+            Func<string, int[], string> kind = (n, u) => { var l = new List<HidPath>(); for (int i = 0; i < u.Length; i += 2) l.Add(new HidPath { Page = u[i], Usage = u[i + 1] }); return Gear.KindOf(l, n); };
+            Same(kind("", new[] { 1, 2, 1, 6 }), "mouse", "a gaming mouse is a mouse first"); Same(kind("", new[] { 1, 6, 1, 2 }), "keyboard", "a keyboard is a keyboard first"); Same(kind("MKey TKL", new[] { 1, 2 }), "keyboard", "its name settles it"); Same(kind("", new[] { 0x0d, 5, 1, 2 }), "", "a laptop's touchpad isn't gear"); Same(kind("", new[] { 1, 5 }), "controller", "a controller");
+            Same(RateTest.IdIn(@"\\?\HID#VID_046D&PID_C53F&MI_00#8&1"), "046d:c53f", "a USB address"); Same(RateTest.IdIn(@"\\?\hid#{00001812-0000-1000-8000-00805f9b34fb}_dev_vid&02046d_pid&b034_rev&0011"), "046d:b034", "a Bluetooth one"); Same(RateTest.IdIn(@"\\?\ACPI#PNP0303"), "", "one with no number");
+            Same(Hid.Text(System.Text.Encoding.Unicode.GetBytes("MKey  TKL\0rubbish")), "MKey TKL", "names end where they end");
+            foreach (var m in Gear.Makers) Ok(m.App == null || Gear.App(m.App) != null, m.Id + "'s app exists"); foreach (var a in Gear.Apps) Ok(a.Page.StartsWith("https://") && (a.Winget == null || Regex.IsMatch(a.Winget, @"^[A-Za-z0-9]+(\.[A-Za-z0-9]+)+$")) && new Regex(a.Installed) != null, a.Id + " comes from somewhere safe");
+        }
+
+        /// <summary>A G305 made of words: it answers the way the real one does (feature numbers and layouts from Solaar and libratbag).</summary>
+        class FakeMouse : ILine
+        {
+            static readonly int[] Has = { 0, 1, 5, 0x1000, 0x2201, 0x8060, 0x8100 }; public int Dpi = 800, Ms = 1, Mode = 1, Writes; public bool Gone, Noisy = true, Stubborn; readonly Queue<byte[]> says = new Queue<byte[]>();
+            public bool Short { get { return true; } } public void Dispose() { }
+            public void Say(byte[] m)
+            {
+                if (m.Length != 7 && m.Length != 20) throw new Exception("a wrong length"); if (Noisy) says.Enqueue(new byte[] { 0x11, 1, 3, 0, 9, 9, 9 }); if (Gone) { says.Enqueue(new byte[] { 0x10, 1, 0x8f, m[2], m[3], 9, 0 }); return; }
+                var a = new byte[20]; a[0] = 0x11; a[1] = m[1]; a[2] = m[2]; a[3] = m[3]; int f = m[2] < Has.Length ? Has[m[2]] : -1, w = m[3] >> 4; Action<int[]> put = b => { for (int i = 0; i < b.Length; i++) a[4 + i] = (byte)b[i]; };
+                if (f == 0 && w == 0) put(new[] { Math.Max(0, Array.IndexOf(Has, m[4] << 8 | m[5])) }); else if (f == 5 && w == 0) put(new[] { 20 }); else if (f == 5 && w == 1) { var n = "G305 Lightspeed Mouse"; for (int i = 0; i < 16 && m[4] + i < 20; i++) a[4 + i] = (byte)n[m[4] + i]; } else if (f == 5 && w == 2) put(new[] { 3 });
+                else if (f == 0x1000) put(new[] { 70, 50, 0 }); else if (f == 0x2201 && w == 1) put(new[] { 0, 0, 200, 0xe0, 50, 0x2e, 0xe0, 0, 0 }); else if (f == 0x2201 && w == 2) put(new[] { 0, Dpi >> 8, Dpi & 255, 3, 0x20 }); else if (f == 0x2201 && w == 3) { Writes++; if (Mode == 2 && !Stubborn) Dpi = m[5] << 8 | m[6]; }
+                else if (f == 0x8060 && w == 0) put(new[] { 0x8b }); else if (f == 0x8060 && w == 1) put(new[] { Ms }); else if (f == 0x8060 && w == 2) { Writes++; if (Mode == 2) Ms = m[4]; } else if (f == 0x8100 && w == 2) put(new[] { Mode }); else if (f == 0x8100 && w == 1) { Writes++; Mode = m[4]; }
+                else a = new byte[] { 0x11, m[1], 0xff, m[2], m[3], 7, 0 }; says.Enqueue(a);
+            }
+            public byte[] Hear(int ms) { return says.Count > 0 ? says.Dequeue() : null; }
+        }
+        static void G305()
+        {
+            var m = new FakeMouse(); var l = new Logitech(m, 1); var f = l.Look(true); Same(f.Name, "G305 Lightspeed Mous", "its name, in two goes"); Same(f.Type, 3, "a mouse"); Same(f.Battery, 70, "its battery"); Ok(!f.Charging, "not charging"); Same(f.Dpi, 800, "its speed"); Same(f.Dpis[0], 200, "from"); Same(f.Dpis[f.Dpis.Count - 1], 12000, "to"); Same(f.Dpis[1], 250, "in fifties"); Same(string.Join(",", f.Rates), "1000,500,250,125", "how often it can report"); Same(f.Rate, 1000, "and does"); Ok(f.Onboard, "its own memory is in charge"); Same(m.Writes, 0, "looking changes nothing");
+            Same(l.SetDpi(1630), 1650, "the nearest it can do"); Same(m.Mode, 2, "the computer took charge"); Same(m.Dpi, 1650, "and it's faster"); Same(l.SetDpi(99999), 12000, "never past the end"); Same(l.SetRate(500), 500, "half as often"); Same(m.Ms, 2, "every 2 ms"); Ok(Says(() => l.SetRate(333), "can't report that often"), "only what it can do"); Ok(Says(() => l.SetRate(0), "can't report that often"), "nor nothing"); l.TakeCharge(false); Same(m.Mode, 1, "and handed back");
+            m.Stubborn = true; Ok(Says(() => l.SetDpi(400), "G HUB"), "it says so when a change doesn't stick"); m.Gone = true; Ok(l.Look(true).Asleep, "asleep isn't an error"); Ok(Says(() => l.SetDpi(400), "asleep"), "but it can't be changed then"); Same(Logitech.Volts(4200), 100, "full"); Same(Logitech.Volts(3811), 50, "half"); Same(Logitech.Volts(3000), 0, "empty"); Ok(Logitech.Volts(3900) > 60 && Logitech.Volts(3900) < 70, "in between");
+        }
+        class FakeVia : ILine
+        {
+            public int Version = 12, Only = 3, Saved; public byte[] Now = { 0, 120, 5, 100, 30, 255 }; readonly Queue<byte[]> says = new Queue<byte[]>(); public bool Short { get { return false; } } public void Dispose() { }
+            public void Say(byte[] m)
+            {
+                if (m.Length != 33 || m[0] != 0) throw new Exception("a wrong length"); var a = (byte[])m.Clone(); if (m[1] == 1) { a[2] = (byte)(Version >> 8); a[3] = (byte)Version; } else if (m[2] != Only) a[1] = 0xff; else if (m[1] == 8) { a[4] = Now[m[3]]; if (m[3] == 4) a[5] = Now[5]; } else if (m[1] == 7) { Now[m[3]] = m[4]; if (m[3] == 4) Now[5] = m[5]; } else if (m[1] == 9) Saved++; says.Enqueue(a);
+            }
+            public byte[] Hear(int ms) { return says.Count > 0 ? says.Dequeue() : null; }
+        }
+        static void ViaBoard()
+        {
+            var k = new FakeVia(); var v = new Via(k); var l = v.Look(); Same(l.Num("bright", 0), 120.0, "how bright"); Same(l.Num("effect", 0), 5.0, "which pattern"); Same(l.Num("hue", 0), 30.0, "which colour"); Same(k.Saved, 0, "looking saves nothing"); l = v.Put("bright", 300, 0); Same(l.Num("bright", 0), 255.0, "as bright as it goes"); v.Put("colour", 170, 200); Same((int)k.Now[4], 170, "a new colour"); Same((int)k.Now[5], 200, "and how strong"); Same(k.Saved, 2, "and it remembers"); Ok(Says(() => v.Put("nonsense", 1, 1), "can't do that"), "nothing else");
+            k.Only = 1; l = new Via(k).Look(); Ok(!l.Yes("colour") && !l.ContainsKey("hue"), "plain white lights have no colour"); Ok(Says(() => new Via(k).Put("colour", 1, 1), "can't do that"), "and can't be given one"); k.Only = 9; Ok(new Via(k).Look() == null, "no lights"); k.Version = 9; Ok(new Via(k).Look() == null, "an older keyboard is left alone");
+        }
+        static void Reports()
+        {
+            var m = new RateMeter(); double t = 0; var r = new Random(7); for (int i = 0; i < 3000; i++) { t += 0.001 + (r.NextDouble() - 0.5) * 0.0006; m.Add(t); } Ok(Math.Abs(m.Now - 1000) < 40, "1000 a second: " + m.Now); Ok(Math.Abs(m.Average - 1000) < 40, "on average too"); Same(RateMeter.Nearest(m.Peak), 1000, "the number on the box"); t += 3; for (int i = 0; i < 200; i++) { t += 0.008; m.Add(t); } Ok(Math.Abs(m.Now - 125) < 10, "a rest isn't counted: " + m.Now); Same(new RateMeter().Now, 0.0, "nothing yet"); Same(RateMeter.Nearest(470), 500, "nearly"); Same(RateMeter.Nearest(20), 0, "too few to say");
+        }
+        static void Software()
+        {
+            Same(Gear.Progress("  ██████▒▒▒  45%"), "Downloading, 45%", "how far"); Same(Gear.Progress("  ███  12.0 MB / 48.1 MB"), "Downloading, 12.0 MB of 48.1 MB", "or how much"); Ok(Gear.Progress("Starting package install...").StartsWith("Installing"), "then installing"); Same(Gear.Progress("   - "), null, "not the spinner"); Ok(Gear.Ended(0, false, "X", false).Ok, "done"); Ok(Gear.Ended(unchecked((int)0x8a15002b), false, "X", true).Ok, "nothing newer is fine"); Ok(!Gear.Ended(unchecked((int)0x8a150011), false, "X", false).Ok, "a changed download is refused"); Ok(!Gear.Ended(1603, false, "X", false).Ok && !Gear.Ended(0, true, "X", false).Ok, "a failure is a failure");
+            Ok(Says(() => Gear.Install("evil", t => { }), "doesn't know that app"), "only apps on the list"); Ok(Says(() => Gear.Install("montech", t => { }), "own website"), "some only come from their maker"); Ok(Says(() => Gear.Website("https://evil.example"), "doesn't know that app"), "no other pages"); Ok(Says(() => Gear.One("nope"), "isn't plugged in"), "nothing that isn't there");
+        }
+        static void ThisGear()
+        {
+            var l = Gear.List(); foreach (var t in l) Ok(t.Str("id") != "" && t.Str("name") != "" && t.Str("kind") != "", "it has a name: " + t.Str("name")); Ok(Gear.Names().Count > 8, "makers to choose from"); var i = Inputs.Look(); Ok(i.Num("pointer", 0) >= 1 && i.Num("pointer", 0) <= 20, "the pointer has a speed"); Ok(Says(() => Inputs.Set("format c", 1, false), "doesn't have that"), "no other settings");
+            RateTest.Start(m => { }, 1); System.Threading.Thread.Sleep(300); RateTest.Stop(); Ok(true, "the counting starts and stops"); Sound.All();
+            if (Environment.GetEnvironmentVariable("CI") != "true") return; Oops.Clear(); int was = (int)i.Num("scroll", 3); Inputs.Set("scroll", was == 7 ? 5 : 7, true); Same((int)Inputs.Look().Num("scroll", 0), was == 7 ? 5 : 7, "scrolling changed"); Oops.Undo(Oops.List()[0].Str("id")); Same((int)Inputs.Look().Num("scroll", 0), was, "and back"); was = (int)i.Num("accel", 0); Inputs.Set("accel", 1 - was, false); Same((int)Inputs.Look().Num("accel", 9), 1 - was, "acceleration changed"); Inputs.Set("accel", was, false); var u = Fixes.Get("usb.awake").Run((t, n) => { }); Ok(u.Ok, "USB kept awake: " + u.Said);
+        }
 
         /// <summary>The real checks, on whatever PC this is. They only look. What they find depends on the PC; that they answer doesn't.</summary>
         static void ThisPc()

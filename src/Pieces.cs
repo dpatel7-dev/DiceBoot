@@ -13,15 +13,22 @@ using Microsoft.Win32;
 namespace DiceBoot
 {
     // ── the sound (Windows' Core Audio) ──────────────────────────────────────
+    public class SoundEnd { public string Id = "", Name = ""; public bool Mic, Default, Muted; public float Volume; }
     public class SoundNow { public string Device = ""; public bool Muted; public float Volume; }
 
     public static class Sound
     {
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator { }
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IEnumerator { [PreserveSig] int EnumAudioEndpoints(int flow, int mask, out IntPtr all); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice d); }
+        interface IEnumerator { [PreserveSig] int EnumAudioEndpoints(int flow, int mask, out IDevices all); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice d); [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IDevice d); }
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IDevices { [PreserveSig] int GetCount(out int n); [PreserveSig] int Item(int i, out IDevice d); }
         [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IDevice { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int access, out IStore s); }
+        interface IDevice { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int access, out IStore s); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
+        // the switch behind "Set as default" (Windows has no public one; every sound switcher uses this)
+        [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class Policy { }
+        [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPolicy { void A(); void B(); void C(); void D(); void E(); void F(); void G(); void H(); void I(); void J(); [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role); }
         [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IStore { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetAt(int i, out Key k); [PreserveSig] int GetValue(ref Key k, out Value v); }
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -39,10 +46,34 @@ namespace DiceBoot
         static IDevice Device() { IDevice d; var e = (IEnumerator)new Enumerator(); return e.GetDefaultAudioEndpoint(0, 1, out d) == 0 ? d : null; }
         static IVolume Volume(IDevice d) { object o; var iid = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A"); return d.Activate(ref iid, 23, IntPtr.Zero, out o) == 0 ? (IVolume)o : null; }
 
+        static string NameOf(IDevice d) { var r = ""; IStore s; if (d.OpenPropertyStore(0, out s) == 0) { var k = new Key { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Pid = 14 }; Value v; if (s.GetValue(ref k, out v) == 0) { if (v.Kind == 31) r = Marshal.PtrToStringUni(v.P) ?? ""; PropVariantClear(ref v); } } return r; }
+
+        /// <summary>Every speaker, pair of headphones and microphone that's plugged in.</summary>
+        public static List<SoundEnd> All()
+        {
+            var r = new List<SoundEnd>();
+            try
+            {
+                var e = (IEnumerator)new Enumerator();
+                for (int flow = 0; flow < 2; flow++)
+                {
+                    IDevice main; string first = ""; if (e.GetDefaultAudioEndpoint(flow, 1, out main) == 0) main.GetId(out first); IDevices all; if (e.EnumAudioEndpoints(flow, 1, out all) != 0) continue; int n; all.GetCount(out n);
+                    for (int i = 0; i < n; i++) { IDevice d; if (all.Item(i, out d) != 0) continue; var x = new SoundEnd { Mic = flow == 1, Name = NameOf(d) }; if (d.GetId(out x.Id) != 0 || x.Name == "") continue; x.Default = x.Id == first; var v = Volume(d); if (v != null) { v.GetScalar(out x.Volume); v.GetMute(out x.Muted); } r.Add(x); }
+                }
+            }
+            catch (COMException) { } catch (InvalidCastException) { } // the sound is stopped
+            return r;
+        }
+        public static SoundEnd One(string id) { foreach (var e in All()) if (e.Id == id) return e; return null; }
+        /// <summary>Set one's volume (below 0 leaves it) and whether it's muted (null leaves it).</summary>
+        public static void Volume(string id, float volume, bool? muted) { IDevice d; if (One(id) == null || ((IEnumerator)new Enumerator()).GetDevice(id, out d) != 0) throw new Oh("That isn't plugged in any more."); var v = Volume(d); if (v == null) throw new Oh("Its volume can't be changed."); var why = Guid.Empty; if (volume >= 0) v.SetScalar(Math.Min(1, volume), ref why); if (muted != null) v.SetMute(muted.Value, ref why); }
+        /// <summary>Send the sound here (or listen to this microphone), for everything including calls.</summary>
+        public static void Use(string id) { if (One(id) == null) throw new Oh("That isn't plugged in any more."); var p = (IPolicy)new Policy(); for (int role = 0; role < 3; role++) if (p.SetDefaultEndpoint(id, role) != 0) throw new Oh("Windows didn't take that change."); }
+
         public static SoundNow Look()
         {
             var r = new SoundNow(); var d = Device(); if (d == null) return r;
-            IStore s; if (d.OpenPropertyStore(0, out s) == 0) { var k = new Key { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Pid = 14 }; Value v; if (s.GetValue(ref k, out v) == 0) { if (v.Kind == 31) r.Device = Marshal.PtrToStringUni(v.P) ?? ""; PropVariantClear(ref v); } }
+            r.Device = NameOf(d);
             if (r.Device == "") r.Device = "Your speaker";
             var vol = Volume(d); if (vol != null) { vol.GetScalar(out r.Volume); vol.GetMute(out r.Muted); }
             return r;

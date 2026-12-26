@@ -16,6 +16,9 @@ try {
   $p = Start-Process "$dir\DiceBoot.exe" -ArgumentList '--shot', "`"$tmp\shot.png`"", '--wait', '12' -PassThru; if (-not $p.WaitForExit(60000)) { Stop-Process $p -Force; throw 'FAILED: it never closed' }
   Test-That ((Test-Path "$tmp\shot.png") -and (Get-Item "$tmp\shot.png").Length -gt 20000) 'it opens and draws its window'; New-Item -ItemType Directory -Force "$root\out" | Out-Null; Copy-Item "$tmp\shot.png" "$root\out\installed.png"
   Set-Content "$dir\left-over.txt" 'x'; & $install; Test-That ((Test-Path "$dir\DiceBoot.exe") -and -not (Test-Path "$dir\left-over.txt") -and -not (Test-Path "$dir.old")) 'it updates, and leaves nothing old behind'
+  # updating by itself leaves an open DiceBoot alone, and works once it's closed
+  Set-Content "$dir\left-over.txt" 'x'; $env:DICEBOOT_QUIET = '1'; $p = Start-Process "$dir\DiceBoot.exe" -PassThru; Start-Sleep 3; & $install; Test-That ((Test-Path "$dir\left-over.txt") -and -not $p.HasExited) 'updating by itself never closes an open DiceBoot'
+  $null = $p.CloseMainWindow(); if (-not $p.WaitForExit(15000)) { Stop-Process $p -Force }; Start-Sleep 2; & $install; Test-That (-not (Test-Path "$dir\left-over.txt") -and (Test-Path "$dir\DiceBoot.exe")) 'and goes in once it is closed'; $env:DICEBOOT_QUIET = $null
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$dir\uninstall.ps1"; Test-That ($LASTEXITCODE -eq 0 -and -not (Test-Path $dir)) 'it removes itself'
   if ($real) { foreach ($l in $links) { Test-That (-not (Test-Path $l)) 'its shortcut is gone' }; Test-That (-not (Test-Path $key)) "and it's out of Installed apps" }
 } finally { Set-Location $root; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }

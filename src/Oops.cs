@@ -45,6 +45,9 @@ namespace DiceBoot
                 case "startup": said = Startup.Set(d.Str("id"), d.Yes("on"), false); break;
                 case "proxy": Net.SetProxy(true); said = "The proxy is back on."; break;
                 case "sound": Sound.Put((float)d.Num("volume", 0.5), d.Yes("muted")); said = "The sound is back how it was."; break;
+                case "speaker": Sound.Use(d.Str("id")); said = "The sound goes where it went before."; break;
+                case "input": Inputs.Set(d.Str("key"), (int)d.Num("was", 0), false); said = "Back how it was."; break;
+                case "usbsleep": Fixes.UsbSleep((int)d.Num("ac", 1), (int)d.Num("dc", 1)); said = "Windows may switch off quiet USB things again."; break;
                 case "rename": said = Files.UndoRename(d.Items("pairs")); break;
                 case "pictures": said = Files.UndoCopies(d.Items("files")); break;
                 default: throw new Oh("That one can't be undone.");

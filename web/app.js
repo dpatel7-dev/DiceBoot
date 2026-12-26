@@ -12,14 +12,15 @@ import { Boot } from './boot.js';
 import { fixTab, askBox, start, leave } from './fix.js';
 import { checkTab, appsTab, oopsTab, settingsTab, newer } from './tabs.js';
 import { toolsTab, fill, listen } from './tools.js';
+import { gearTab, readGear, openGear, gearName, stopTests, hearKeys } from './gear.js';
 
 const root = document.getElementById('app'), $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
-const PAGES = { fix: ['Fix a problem', fixTab], check: ['Check-up', checkTab], apps: ['Apps', appsTab], tools: ['Power tools', toolsTab], oops: ['Oops', oopsTab], settings: ['Settings', settingsTab] };
+const PAGES = { fix: ['Fix a problem', fixTab], check: ['Check-up', checkTab], gear: ['My gear', gearTab], apps: ['Apps', appsTab], tools: ['Power tools', toolsTab], oops: ['Oops', oopsTab], settings: ['Settings', settingsTab] };
 
 const A = {
   hello: null, world: null, boot: new Boot(), parts: {}, busy: new Set(), runs: {}, jobs: {}, oops: [], shelf: null, newest: null, awake: null, colours: keep.get('colours') || [], lookedAt: 0,
   ui: { tab: 'home', part: null, tool: null, app: null, wrong: null, say: '', sure: null },
-  draw, toast, goTab,
+  draw, toast, goTab, openGear,
   set(x) { const was = this.ui.tab + this.ui.tool + this.ui.part; Object.assign(this.ui, x); if (was !== this.ui.tab + this.ui.tool + this.ui.part) this.top(); if (x.tool !== undefined && x.tool === null) clearInterval(this.watch); draw(); },
   /** Back to the top of the panel. */
   top() { requestAnimationFrame(() => { const s = document.querySelector('.scroll'); if (s) s.scrollTop = 0; }); },
@@ -43,7 +44,10 @@ const A = {
   async readShelf() { try { this.shelf = Object.fromEntries((await ask('shelf')).map((a) => [a.id, a])); } catch (e) { toast(e.message, true); } draw(); },
   async readNewest() { if (this.hello.settings.noShelfCheck) return; try { this.newest = await ask('shelf.newest'); } catch { /* offline: fine */ } draw(); },
   async readOops() { try { this.oops = await ask('oops'); } catch { /* next time */ } draw(); },
-  shelfWords() { return APPS.map((a) => ({ kind: 'app', id: a.id, title: a.name, icon: 'grid', words: `${a.about} ${a.more}`, lean: 0.8 })); },
+  shelfWords() { return [{ kind: 'gear', id: 'gear', title: 'My gear', icon: 'keyboard', words: 'gear peripherals devices keyboard mouse headset speakers dpi sensitivity polling report rate rgb lights battery software driver g hub ghub logitech montech razer corsair steelseries synapse icue macros', lean: 0.75 }, ...APPS.map((a) => ({ kind: 'app', id: a.id, title: a.name, icon: 'grid', words: `${a.about} ${a.more}`, lean: 0.8 }))]; },
+  /** Is there a newer DiceBoot? If so (and unless that's switched off), it goes in by itself after this one closes. */
+  async lookForNew(quiet = true) { try { this.newVersion = await ask('newer'); this.later = this.newVersion.newer && !this.hello.settings.noAuto ? await ask('update.onclose') : false; } catch (e) { if (!quiet) toast(e.message, true); } draw(); },
+  async update() { toast("Updating. DiceBoot opens again when it's done."); try { await ask('update'); } catch (e) { toast(e.message, true); } },
   async setLook(v) { try { const r = await ask('look', { look: v }); this.hello.look = r.look; dark(r.dark); } catch (e) { toast(e.message, true); } draw(); },
   calm() { const c = !!this.hello.settings.calm || still.matches; document.documentElement.classList.toggle('still', c); this.boot.calm = c; this.world.set({ calm: c }); },
   /** Detailed backgrounds, or plain ones. */
@@ -81,27 +85,27 @@ function saying() {
 }
 function menu() {
   const left = todo(), news = late(), row = (id, ic, note, tone) => h('li', { 'data-key': id }, h('button', { type: 'button', onclick: () => goTab(id) }, icon(ic, 24), h('b', null, PAGES[id][0]), note && h('small', { class: tone }, note)));
-  return askBox(A, h('ul.menu', null, row('fix', 'wrench'), row('check', 'heart', A.busy.size > 3 ? 'checking' : left ? `${left} to look at` : '', 'coral'), row('apps', 'grid', news ? `${news} ${news === 1 ? 'update' : 'updates'}` : '', 'sun'), row('oops', 'undo', 'undo a change'), row('settings', 'gear')));
+  return askBox(A, h('ul.menu', null, row('fix', 'wrench'), row('check', 'heart', A.busy.size > 3 ? 'checking' : left ? `${left} to look at` : '', 'coral'), row('gear', 'keyboard', 'manage and test'), row('apps', 'grid', news ? `${news} ${news === 1 ? 'update' : 'updates'}` : '', 'sun'), row('oops', 'undo', 'undo a change'), row('settings', 'gear')));
 }
 /** The other thing: the power tools. */
 const rail = () => h('aside.card.rail', { 'data-key': 'rail', 'aria-label': 'Power tools' }, h('h2', null, 'Power tools'), h('ul.menu.small', null, [...TOOLS.map((t) => [t.id, t.icon, t.name, t.about]), ['fixes', 'wrench', 'Every repair', `All ${A.hello.fixes.length} repairs in one list`]].map(([id, ic, name, about]) => h('li', { 'data-key': id }, h('button', { type: 'button', title: about, onclick: () => A.tool(id) }, icon(ic, 24), h('b', null, name))))));
 
 /** The way back: Menu / Power tools / Space finder. */
 function trail() {
-  const u = A.ui, deep = u.tab === 'fix' && u.wrong ? wrong(u.wrong).title : u.tab === 'check' && u.part ? PARTS[u.part].name : u.tab === 'tools' && u.tool ? (u.tool === 'fixes' ? 'Every repair' : tool(u.tool).name) : null;
+  const u = A.ui, deep = u.tab === 'fix' && u.wrong ? wrong(u.wrong).title : u.tab === 'check' && u.part ? PARTS[u.part].name : u.tab === 'gear' && u.gear ? gearName(u.gear) : u.tab === 'tools' && u.tool ? (u.tool === 'fixes' ? 'Every repair' : tool(u.tool).name) : null;
   return h('nav.trail', { 'aria-label': 'Where you are' }, h('button', { type: 'button', onclick: () => goTab('home') }, icon('back', 24), 'Menu'), h('i', null, '/'), deep ? [h('button', { type: 'button', onclick: up }, PAGES[u.tab][0]), h('i', null, '/'), h('b', { 'aria-current': 'page' }, deep)] : h('b', { 'aria-current': 'page' }, PAGES[u.tab][0]));
 }
 /** One level up. */
-function up() { const u = A.ui; if (u.sure) A.set({ sure: null }); else if (u.tab === 'fix' && u.wrong) leave(A); else if (u.tab === 'check' && u.part) A.look(null); else if (u.tab === 'tools' && u.tool) A.set({ tool: null, one: null }); else if (u.tab !== 'home') goTab('home'); }
+function up() { const u = A.ui; if (u.sure) A.set({ sure: null }); else if (u.tab === 'fix' && u.wrong) leave(A); else if (u.tab === 'check' && u.part) A.look(null); else if (u.tab === 'gear' && u.gear) { stopTests(); A.set({ gear: null }); readGear(A); } else if (u.tab === 'tools' && u.tool) A.set({ tool: null, one: null }); else if (u.tab !== 'home') goTab('home'); }
 function goTab(id) {
-  A.set({ tab: id, sure: null, part: null, tool: null, one: null, wrong: null, say: '', app: null }); clearInterval(A.watch);
-  if (id === 'apps') { A.readShelf(); if (!A.newest) A.readNewest(); } if (id === 'oops') A.readOops();
+  stopTests(); A.set({ tab: id, sure: null, part: null, gear: null, tool: null, one: null, wrong: null, say: '', app: null }); clearInterval(A.watch);
+  if (id === 'apps') { A.readShelf(); if (!A.newest) A.readNewest(); } if (id === 'oops') A.readOops(); if (id === 'gear') readGear(A);
 }
 
 /** Along the bottom: where you are, and how much is going on there. */
 function bar() {
   const detail = !A.hello.settings.plain;
-  return h('footer.outer', null, A.awake && A.awake.on && h('button', { type: 'button', 'data-key': 'awake', onclick: () => A.tool('awake') }, icon('awake', 24), 'Staying awake'),
+  return h('footer.outer', null, A.newVersion && A.newVersion.newer && h('button', { type: 'button', 'data-key': 'update', title: A.later ? 'It goes in by itself when you close DiceBoot. Press to do it now.' : 'Press to update now', onclick: () => A.update() }, icon('get', 24), `Update to ${A.newVersion.newest}`), A.awake && A.awake.on && h('button', { type: 'button', 'data-key': 'awake', onclick: () => A.tool('awake') }, icon('awake', 24), 'Staying awake'),
     h('button', { type: 'button', 'data-key': 'world', title: 'Go somewhere else', onclick: () => { A.world.shuffle(); draw(); } }, icon('shuffle', 24), A.world.name), h('button', { type: 'button', 'data-key': 'detail', role: 'switch', 'aria-checked': String(detail), 'aria-label': 'Detailed background', title: detail ? 'Switch to a simple background' : 'Switch to a detailed background', onclick: () => A.detail(!detail) }, icon('brush', 24), detail ? 'Detailed' : 'Simple'));
 }
 /** Boot is drawn by hand, so the page puts the canvas back whenever it makes a new place to stand. */
@@ -132,15 +136,16 @@ async function begin() {
   try { A.hello = await ask('hello'); } catch (e) { root.replaceChildren(h('p.starting', null, e.message)); return; }
   A.oops = A.hello.oops; if (query.get('look')) A.hello.dark = query.get('look') === 'dark';
   A.world = new Backdrop($('scene'), { night: !!A.hello.dark, detail: !A.hello.settings.plain, calm: !!A.hello.settings.calm || still.matches, world: query.get('world') }); A.world.paint();
-  dark(A.hello.dark); A.calm(); listen(A); document.documentElement.classList.add('lit');
+  dark(A.hello.dark); A.calm(); listen(A); hearKeys(A); document.documentElement.classList.add('lit');
   on('part', (m) => { if (m.state === 'busy') A.busy.add(m.part); else { A.busy.delete(m.part); A.parts[m.part] = m.check; } draw(); });
   on('fix', (m) => { for (const r of Object.values(A.runs)) if (r.on && r.fix === m.fix) { r.text = m.text; r.percent = m.percent; } draw(); });
   on('shelf', (m) => { const j = A.jobs[m.id]; if (j && j.on) { j.text = m.text; draw(); } });
   on('pinned', (m) => { toast(m.said); if (A.ui.tool === 'pin') fill(A, 'pin'); }); on('colour', (m) => A.gotColour(m.colour)); on('look', (m) => { A.hello.look = m.look; dark(m.dark); draw(); });
   draw(); A.readShelf().then(() => A.readNewest());
   const r = keep.get('resume'); keep.set('resume', null); // back from the restart a fix asked for?
+  if (!A.hello.settings.noAuto) { setTimeout(() => A.lookForNew(), 4000); setInterval(() => { if (!A.hello.settings.noAuto) A.lookForNew(); }, 6 * 3600000); }
   await A.check();
-  if (query.get('part')) A.look(query.get('part')); else if (query.get('wrong')) start(A, query.get('wrong')); else if (query.get('tool')) A.tool(query.get('tool')); else if (query.get('tab')) goTab(query.get('tab')); else if (r && WRONG.some((w) => w.id === r.id) && Date.now() - r.at < 3 * 86400000 && !A.ui.wrong) start(A, r.id, r);
+  if (query.get('part')) A.look(query.get('part')); else if (query.get('wrong')) start(A, query.get('wrong')); else if (query.get('tool')) A.tool(query.get('tool')); else if (query.get('gear')) { goTab('gear'); openGear(A, query.get('gear')); } else if (query.get('tab')) goTab(query.get('tab')); else if (r && WRONG.some((w) => w.id === r.id) && Date.now() - r.at < 3 * 86400000 && !A.ui.wrong) start(A, r.id, r);
   if (query.get('app')) A.set({ app: query.get('app') });
 }
 begin();
