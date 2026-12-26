@@ -4,7 +4,8 @@
 
 - My gear: finds your mice, keyboards, speakers, microphones and controllers, and gives each a page of its own
 - Logitech mice: battery, DPI and report rate, straight from DiceBoot. Keyboards that speak VIA (like Montech's MKey PRO): their lights
-- Installs the maker's own software from Microsoft's catalogue (G HUB, Synapse, iCUE and more), or opens their website for the ones that aren't in it
+- Downloads the maker's own software straight from the maker (G HUB, Synapse, iCUE and more), and checks who signed it before it opens
+- Smaller keyboard makers too: Montech, Womier, Redragon, Royal Kludge, Akko, Epomaker, AULA, XVX and Glorious. DiceBoot reads their download page and finds the file for your model
 - Tests: how often a mouse really reports, buttons that double click by themselves, keys that press twice, left and right speakers
 - Windows' own settings for them in one place: pointer speed, acceleration, scrolling, key repeat, Sticky Keys
 - Two new repairs: reconnect USB devices, and keep them awake

@@ -1,7 +1,6 @@
 // My gear: what's plugged in, whose it is, the maker's own software for it, and what DiceBoot can manage by itself.
 //
-// Software only ever comes from the list below: by its name in winget, Microsoft's catalogue, which checks every download
-// against the one it knows; or, for makers that aren't in there, from their own website, which DiceBoot just opens.
+// Software only ever comes from the makers in the list below, straight from their own websites. (Fetching it: Software.cs.)
 
 using System;
 using System.Collections.Generic;
@@ -13,38 +12,48 @@ using Microsoft.Win32;
 
 namespace DiceBoot
 {
-    public class GearApp { public string Id, Name, Winget, Page, Installed; }
+    /// <summary>Url: the one link that's always right, with who must have signed it (or its exact fingerprint) and how it installs by itself. Or Pages: where the maker lists a file for each model.</summary>
+    public class GearApp { public string Id, Name, Page, Installed, Url, Signer, Sha, Quiet, Further; public string[] Pages; public SoftFile[] Known = new SoftFile[0]; public Dictionary<string, string> Called = new Dictionary<string, string>(); public bool Can { get { return Url != null || Pages != null; } } }
     public class GearMaker { public string Id, Name, Words, App, When; public int[] Vids = new int[0]; }
 
     public static class Gear
     {
-        // Winget: its name there. Page: the maker's website. Installed: what it calls itself in Windows' list of apps.
+        // Page: the maker's website. Installed: what it calls itself in Windows' list of apps.
         public static readonly GearApp[] Apps =
         {
-            new GearApp { Id = "ghub", Name = "Logitech G HUB", Winget = "Logitech.GHUB", Page = "https://www.logitechg.com/innovation/g-hub.html", Installed = "^Logitech G HUB" },
-            new GearApp { Id = "options", Name = "Logi Options+", Winget = "Logitech.OptionsPlus", Page = "https://www.logitech.com/software/logi-options-plus.html", Installed = @"^Logi(tech)? Options\+" },
-            new GearApp { Id = "montech", Name = "Montech's keyboard software", Page = "https://www.montechpc.com/mkey", Installed = "^(Montech|M-?Key)" },
-            new GearApp { Id = "montech-tkl", Name = "Montech's MKey TKL software", Page = "https://www.montechpc.com/mkey-tkl", Installed = "^(Montech|M-?Key)" },
+            new GearApp { Id = "ghub", Name = "Logitech G HUB", Page = "https://www.logitechg.com/innovation/g-hub.html", Installed = "^Logitech G HUB", Url = "https://download01.logi.com/web/ftp/pub/techsupport/gaming/lghub_installer.exe", Signer = "^Logitech", Quiet = "--silent" },
+            new GearApp { Id = "options", Name = "Logi Options+", Page = "https://www.logitech.com/software/logi-options-plus.html", Installed = @"^Logi(tech)? Options\+", Url = "https://download01.logi.com/web/ftp/pub/techsupport/optionsplus/logioptionsplus_installer.exe", Signer = "^Logitech", Quiet = "/quiet /analytics no" },
+            new GearApp { Id = "montech", Name = "Montech's keyboard software", Page = "https://www.montechpc.com/mkey", Installed = "^(Montech|M-?Key)", Pages = new[] { "https://www.montechpc.com/mkey", "https://www.montechpc.com/mkey-tkl", "https://www.montechpc.com/mkey-pro" },
+                Known = new[] { new SoftFile { Name = "MKey, full size", Url = "https://www.montechpc.com/download/394283" }, new SoftFile { Name = "MKey TKL", Url = "https://www.montechpc.com/download/540161" } }, Called = new Dictionary<string, string> { { "full ?size", "MKey, full size" }, { "tkl", "MKey TKL" }, { "json.*ansi", "MKey PRO, US keys (a file for VIA)" }, { "json.*iso", "MKey PRO, European keys (a file for VIA)" } } },
+            new GearApp { Id = "womier", Name = "Womier's software", Page = "https://womierkeyboard.com/pages/softwares", Installed = "^Womier", Pages = new[] { "https://womierkeyboard.com/pages/softwares" } },
+            new GearApp { Id = "xvx", Name = "XVX's software", Page = "https://www.xvxchannel.com/pages/softwares", Installed = "^XVX", Pages = new[] { "https://www.xvxchannel.com/pages/softwares" } },
+            new GearApp { Id = "redragon", Name = "Redragon's software", Page = "https://redragonshop.com/pages/software", Installed = "^Redragon", Pages = new[] { "https://redragonshop.com/pages/software" }, Further = "^/blogs/product-download/[a-z0-9-]+$" },
+            new GearApp { Id = "rk", Name = "Royal Kludge's software", Page = "https://www.rkgaming.com/download/", Installed = "^(RK|Royal ?Kludge)", Pages = new[] { "https://www.rkgaming.com/download/" } },
+            new GearApp { Id = "akko", Name = "Akko's software", Page = "https://en.akkogear.com/download/", Installed = "^(Akko|MonsGeek)", Pages = new[] { "https://en.akkogear.com/download/" }, Called = new Dictionary<string, string> { { "firmware first", "HE keyboards (in your browser)" }, { "safari", "Most Akko keyboards (in your browser)" }, { "^akkohub", "Akko Hub" }, { "nearlink", "AG One NearLink" }, { "cloud nest", "Akko Cloud Gaming Nest" }, { "via json", "5075B Plus (a file for VIA)" } } },
+            new GearApp { Id = "epomaker", Name = "Epomaker's software", Page = "https://epomaker.com/blogs/software", Installed = "^Epomaker", Pages = new[] { "https://epomaker.com/blogs/software" }, Further = "^/blogs/software/[a-z0-9-]+$" },
+            new GearApp { Id = "aula", Name = "AULA's software", Page = "https://www.aulastar.com/keyboard/", Installed = "^AULA", Pages = new[] { "https://www.aulastar.com/keyboard/", "https://www.aulastar.com/keyboard/list_29_2/", "https://www.aulastar.com/keyboard/list_29_3/", "https://www.aulastar.com/mouse/" } },
+            new GearApp { Id = "glorious", Name = "Glorious CORE", Page = "https://www.gloriousgaming.com/pages/software", Installed = "^Glorious", Pages = new[] { "https://www.gloriousgaming.com/pages/software" } },
             new GearApp { Id = "via", Name = "VIA", Page = "https://usevia.app", Installed = "^VIA( |$)" },
-            new GearApp { Id = "razer", Name = "Razer Synapse", Winget = "RazerInc.RazerInstaller.Synapse4", Page = "https://www.razer.com/synapse-4", Installed = "^Razer (Synapse|AppEngine)" },
-            new GearApp { Id = "icue", Name = "Corsair iCUE", Winget = "Corsair.iCUE.5", Page = "https://www.corsair.com/icue", Installed = "iCUE" },
-            new GearApp { Id = "steelseries", Name = "SteelSeries GG", Winget = "SteelSeries.GG", Page = "https://steelseries.com/gg", Installed = "^SteelSeries GG" },
-            new GearApp { Id = "hyperx", Name = "HyperX NGENUITY", Page = "https://hyperx.com/pages/ngenuity", Installed = "NGENUITY" },
-            new GearApp { Id = "swarm", Name = "ROCCAT Swarm", Winget = "TurtleBeach.ROCCATSwarm", Page = "https://www.turtlebeach.com", Installed = "^ROCCAT Swarm" },
-            new GearApp { Id = "armoury", Name = "ASUS Armoury Crate", Winget = "Asus.ArmouryCrate", Page = "https://www.asus.com/supportonly/armoury%20crate/helpdesk_download/", Installed = "Armoury ?Crate" },
-            new GearApp { Id = "streamdeck", Name = "Elgato Stream Deck", Winget = "Elgato.StreamDeck", Page = "https://www.elgato.com/downloads", Installed = "Stream Deck" },
-            new GearApp { Id = "wavelink", Name = "Elgato Wave Link", Winget = "Elgato.WaveLink", Page = "https://www.elgato.com/downloads", Installed = "Wave Link" },
-            new GearApp { Id = "camerahub", Name = "Elgato Camera Hub", Winget = "Elgato.CameraHub", Page = "https://www.elgato.com/downloads", Installed = "Camera Hub" },
-            new GearApp { Id = "jabra", Name = "Jabra Direct", Winget = "Jabra.Direct", Page = "https://www.jabra.com/software-and-services/jabra-direct", Installed = "^Jabra Direct" },
-            new GearApp { Id = "poly", Name = "Poly Studio", Winget = "Poly.PolyStudio", Page = "https://www.hp.com/poly", Installed = "^Poly (Studio|Lens)" },
-            new GearApp { Id = "creative", Name = "Creative App", Winget = "CreativeTechnology.CreativeApp", Page = "https://support.creative.com", Installed = "^Creative App" },
-            new GearApp { Id = "bose", Name = "Bose Updater", Winget = "Bose.Updater", Page = "https://btu.bose.com", Installed = "^Bose Updater" },
+            new GearApp { Id = "razer", Name = "Razer Synapse", Page = "https://www.razer.com/synapse-4", Installed = "^Razer (Synapse|AppEngine)", Url = "https://dl.razerzone.com/drivers/Synapse4/RazerSynapseInstaller.exe", Signer = "^Razer" },
+            new GearApp { Id = "icue", Name = "Corsair iCUE", Page = "https://www.corsair.com/icue", Installed = "iCUE", Url = "https://www3.corsair.com/software/CUE_V5/public/modules/windows/installer/Install%20iCUE.exe", Signer = "^Corsair", Quiet = "--quiet" },
+            new GearApp { Id = "steelseries", Name = "SteelSeries GG", Page = "https://steelseries.com/gg", Installed = "^SteelSeries GG", Url = "https://engine.steelseriescdn.com/SteelSeriesGG125.0.0Setup.exe", Signer = "^(GN |SteelSeries)", Quiet = "/S" },
+            new GearApp { Id = "hyperx", Name = "HyperX NGENUITY", Page = "https://hyperx.com/pages/ngenuity", Installed = "NGENUITY", Url = "https://files.hyperx.com/software-installers/ngenuity/stable/2.0.2/HyperX_NGENUITY_Installer.exe", Signer = "^(HP|HyperX|Kingston)" },
+            new GearApp { Id = "swarm", Name = "ROCCAT Swarm", Page = "https://www.turtlebeach.com", Installed = "^ROCCAT Swarm", Url = "https://acpv.prod.turtlebeach.com/support/software/us/376/ROCCAT-Swarm.zip", Signer = "Turtle Beach|ROCCAT", Quiet = "/S" },
+            new GearApp { Id = "armoury", Name = "ASUS Armoury Crate", Page = "https://www.asus.com/supportonly/armoury%20crate/helpdesk_download/", Installed = "Armoury ?Crate", Url = "https://dlcdnets.asus.com/pub/ASUS/mb/14Utilities/ArmouryCrateInstallTool.zip", Signer = "^ASUSTeK", Quiet = "/SILENT" },
+            new GearApp { Id = "streamdeck", Name = "Elgato Stream Deck", Page = "https://www.elgato.com/downloads", Installed = "Stream Deck", Url = "https://edge.elgato.com/egc/windows/sd/Stream_Deck_8.0.0.24582.msi", Signer = "^(Corsair|Elgato)", Quiet = "/passive" },
+            new GearApp { Id = "wavelink", Name = "Elgato Wave Link", Page = "https://www.elgato.com/downloads", Installed = "Wave Link", Url = "https://edge.elgato.com/egc/windows/ewlw/3.5/Stable/Elgato.WaveLink_3.5.0.5259_x64.msix", Sha = "22733B13DEE0B350C4C92FD280DEC1CCE03C6C00C5CA9DE47792D68D049D19D5" },
+            new GearApp { Id = "camerahub", Name = "Elgato Camera Hub", Page = "https://www.elgato.com/downloads", Installed = "Camera Hub", Url = "https://edge.elgato.com/egc/windows/echw/2.3.0/CameraHub_2.3.0.7295_x64.msi", Signer = "^(Corsair|Elgato)", Quiet = "/passive" },
+            new GearApp { Id = "jabra", Name = "Jabra Direct", Page = "https://www.jabra.com/software-and-services/jabra-direct", Installed = "^Jabra Direct", Url = "https://jabraxpressonlineprod.blob.core.windows.net/jdo/JabraDirectSetup.exe", Signer = "^GN ", Quiet = "/quiet /norestart" },
+            new GearApp { Id = "poly", Name = "Poly Studio", Page = "https://www.hp.com/poly", Installed = "^Poly (Studio|Lens)", Url = "https://swupdate.lens.poly.com/lens-desktop-windows/5.2.0.741/0/PolyStudio-5.2.0.741-x64.msi", Signer = "^(HP|Plantronics|Poly)", Quiet = "/passive" },
+            new GearApp { Id = "creative", Name = "Creative App", Page = "https://support.creative.com", Installed = "^Creative App", Url = "https://files.creative.com/creative/bin/apps/swureleases/win/creativeapp/release/CreativeAppSetup_1.24.05.01.exe", Signer = "^Creative", Quiet = "/SILENT /NORESTART" },
+            new GearApp { Id = "bose", Name = "Bose Updater", Page = "https://btu.bose.com", Installed = "^Bose Updater", Url = "https://downloads.bose.com/ced/boseupdater/windows/BoseUpdaterInstaller_7.1.13.5323.exe", Signer = "^Bose" },
         };
         // the first that fits wins. When: only things with these words in their name.
         public static readonly GearMaker[] Makers =
         {
-            new GearMaker { Id = "montech", Name = "Montech", Words = "montech.*tkl|m-?key ?tkl", App = "montech-tkl" },
             new GearMaker { Id = "montech", Name = "Montech", Words = "montech|\\bm-?key\\b", App = "montech" },
+            new GearMaker { Id = "womier", Name = "Womier", Words = "womier", App = "womier" }, new GearMaker { Id = "xvx", Name = "XVX", Words = @"\bxvx", App = "xvx" }, new GearMaker { Id = "redragon", Name = "Redragon", Words = "redragon", App = "redragon" }, new GearMaker { Id = "rk", Name = "Royal Kludge", Words = @"royal ?kludge|\brk[ -]?[a-z]?\d{2}", App = "rk" },
+            new GearMaker { Id = "akko", Name = "Akko", Words = "akko|monsgeek", App = "akko" }, new GearMaker { Id = "epomaker", Name = "Epomaker", Words = "epomaker", App = "epomaker" }, new GearMaker { Id = "aula", Name = "AULA", Words = @"\baula\b", App = "aula" }, new GearMaker { Id = "glorious", Name = "Glorious", Words = @"glorious|\bgmmk", App = "glorious" },
             new GearMaker { Id = "logitech", Name = "Logitech", Vids = new[] { 0x046d }, Words = @"logitech|\blogi\b", When = @"\bG ?\d{3}|\bG ?PRO|PRO X|lightspeed|gaming|G-?series|powerplay|astro|yeti", App = "ghub" },
             new GearMaker { Id = "logitech", Name = "Logitech", Vids = new[] { 0x046d }, Words = @"logitech|\blogi\b", App = "options" },
             new GearMaker { Id = "razer", Name = "Razer", Vids = new[] { 0x1532 }, Words = "razer", App = "razer" }, new GearMaker { Id = "corsair", Name = "Corsair", Vids = new[] { 0x1b1c }, Words = "corsair", App = "icue" },
@@ -63,7 +72,7 @@ namespace DiceBoot
         {
             Func<GearMaker, bool> fits = m => m.When == null || Regex.IsMatch(name, m.When, RegexOptions.IgnoreCase);
             if (chosen != "") { GearMaker plain = null; foreach (var m in Makers) if (m.Id == chosen) { if (m.When != null ? fits(m) : m.Words != null && Regex.IsMatch(name, m.Words, RegexOptions.IgnoreCase)) return m; if (m.When == null) plain = m; } return plain; }
-            if (vid == 0x362d && (pid == 0x1700 || pid == 0xd101)) return Makers[1]; // the MKey PRO
+            if (vid == 0x362d && (pid == 0x1700 || pid == 0xd101)) return Makers[0]; // the MKey PRO
             foreach (var m in Makers) if (m.Words != null && Regex.IsMatch(name, m.Words, RegexOptions.IgnoreCase) && m.Vids.Length == 0) return m;
             foreach (var m in Makers) if (Array.IndexOf(m.Vids, vid) >= 0 && fits(m)) return m;
             foreach (var m in Makers) if (m.Words != null && Regex.IsMatch(name, m.Words, RegexOptions.IgnoreCase) && fits(m)) return m; return null;
@@ -119,10 +128,10 @@ namespace DiceBoot
 
         static Map Tell(Thing t, bool all)
         {
-            var who = MakerOf(t.Vid, t.Pid, t.Name, t.Chosen); var app = who == null ? null : App(who.App); if (t.Via != null && (app == null || app.Id.StartsWith("montech"))) app = App("via");
+            var who = MakerOf(t.Vid, t.Pid, t.Name, t.Chosen); var app = who == null ? null : App(who.App); GearApp more = null; if (t.Via != null && (app == null || app.Pages != null)) { more = app; app = App("via"); }
             if (who != null && who.Id == "logitech" && Lightspeed(t.Pid)) app = App("ghub");
             var m = new Map { { "id", t.Id }, { "name", t.Name }, { "kind", t.Kind }, { "conn", t.Conn }, { "maker", who == null ? "" : who.Name }, { "chosen", t.Chosen }, { "hid", t.Id.Split('/')[0] } };
-            if (app != null) { var have = Installed(app); m["app"] = new Map { { "id", app.Id }, { "name", app.Name }, { "have", have }, { "can", app.Winget != null }, { "web", app.Id == "via" } }; }
+            if (app != null) { var have = Installed(app); m["app"] = new Map { { "id", app.Id }, { "name", app.Name }, { "have", have }, { "can", app.Can }, { "list", app.Pages != null }, { "web", app.Id == "via" } }; } if (more != null) m["more"] = more.Id;
             if (all && t.Main != null) { t.Logi = Read(t, t.Index, true) ?? t.Logi; }
             if (t.Logi != null) { var f = t.Logi; m["battery"] = f.Battery; m["charging"] = f.Charging; m["asleep"] = f.Asleep; if (all) { m["dpi"] = f.Dpi; m["dpis"] = f.Dpis.Count > 0 ? new Map { { "min", f.Dpis[0] }, { "max", f.Dpis[f.Dpis.Count - 1] }, { "step", f.Dpis.Count > 1 ? f.Dpis[1] - f.Dpis[0] : 50 } } : null; m["rate"] = f.Rate; m["rates"] = f.Rates; m["mine"] = f.CanOnboard && !f.Onboard; m["onboard"] = f.CanOnboard; m["ghub"] = Running("lghub"); } }
             if (all && t.Via != null) { try { using (var v = new Via(Hid.Open(t.Via))) m["lights"] = v.Look(); } catch (Oh e) { m["oh"] = e.Message; } }
@@ -176,38 +185,10 @@ namespace DiceBoot
         public static Map OpenApp(string id) { var a = Need(id); var s = Shortcut(a); if (s != null) { Shell.Open(s); return new Map { { "said", a.Name + " is opening." } }; } if (a.Id == "via") { Shell.Open(a.Page); return new Map { { "said", "VIA works in your browser. Use Edge or Chrome, and press Authorize." } }; } throw new Oh("DiceBoot can't find how to open it. Look for " + a.Name + " in Start."); }
         public static Map Website(string id) { var a = Need(id); Shell.Open(a.Page); return new Map { { "said", "Opened " + a.Name + "'s own page." } }; }
 
-        static string Winget { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe"); } }
-        static readonly HashSet<string> busy = new HashSet<string>();
-        /// <summary>Get it (or its newest version) from Microsoft's catalogue. The installer itself may ask for an administrator.</summary>
-        public static Map Install(string id, Action<string> say)
-        {
-            var a = Need(id); if (a.Winget == null) throw new Oh(a.Name + " only comes from its own website."); if (!File.Exists(Winget)) throw new Oh("This PC doesn't have winget, Microsoft's app installer. Get App Installer from the Microsoft Store, or use the website button.");
-            lock (busy) if (!busy.Add(id)) throw new Oh("It's already being installed.");
-            try
-            {
-                bool had = Installed(a); say(had ? "Looking for a newer version" : "Asking Microsoft's catalogue"); var last = "";
-                var r = Shell.Run(Winget, (had ? "upgrade" : "install") + " --id " + a.Winget + " --exact --source winget --silent --accept-source-agreements --accept-package-agreements --disable-interactivity", 1500, t => { var w = Progress(t); if (w != null && w != last) { last = w; say(w); } }, System.Text.Encoding.UTF8);
-                var end = Ended(r.Code, r.TimedOut, a.Name, had); if (end.Ok && !had) Oops.Add("Installed " + a.Name, "Remove it in Windows' Settings, Apps."); return new Map { { "ok", end.Ok }, { "said", end.Said }, { "web", !end.Ok } };
-            }
-            finally { lock (busy) busy.Remove(id); }
-        }
-        /// <summary>What winget is up to, in a few plain words (its own lines are full of drawing).</summary>
-        public static string Progress(string line)
-        {
-            var p = Regex.Match(line, @"(\d{1,3})\s*%"); if (p.Success) return "Downloading, " + p.Groups[1].Value + "%"; var s = Regex.Match(line, @"([\d.,]+ [KMG]B)\s*/\s*([\d.,]+ [KMG]B)"); if (s.Success) return "Downloading, " + s.Groups[1].Value + " of " + s.Groups[2].Value;
-            if (Regex.IsMatch(line, "^Downloading", RegexOptions.IgnoreCase)) return "Downloading"; if (Regex.IsMatch(line, "hash", RegexOptions.IgnoreCase)) return "Checking the download"; if (Regex.IsMatch(line, "(Starting package|install)", RegexOptions.IgnoreCase)) return "Installing. If Windows asks, press Yes"; return null;
-        }
-        public static Done Ended(int code, bool late, string name, bool had)
-        {
-            if (late) return new Done(false, "It's taking very long. It may still finish by itself: look for " + name + " in Start."); if (code == 0) return new Done(true, had ? name + " is up to date." : name + " is installed.");
-            switch (unchecked((uint)code))
-            {
-                case 0x8a15002b: case 0x8a15010d: return new Done(true, "You have the newest " + name + "."); case 0x8a150061: return new Done(true, name + " was already installed.");
-                case 0x8a150011: return new Done(false, "The download isn't the one Microsoft checked, so it wasn't installed. The maker has probably just changed it. Try again in a day or two, or get it from their website.");
-                case 0x8a150014: return new Done(false, "It isn't in Microsoft's catalogue right now. Get it from the maker's website."); case 0x8a150008: return new Done(false, "The download didn't finish. Check the internet, and try again."); case 0x8a15010b: case 0x8a15010c: case 1602: case 1223: return new Done(false, "It was cancelled, so nothing was installed.");
-            }
-            return new Done(false, "It didn't install (" + (code < 0 ? "0x" + unchecked((uint)code).ToString("X8") : code.ToString()) + "). Try again, or get it from the maker's website.");
-        }
+        static GearApp Got(string id) { var a = Need(id); if (!a.Can) throw new Oh(a.Name + " has nothing to download."); return a; }
+        public static Map Files(string id, string thing) { var a = Got(id); string name; lock (gate) name = Get(thing).Name; return Software.Files(a, name); }
+        public static Map Install(string id, int n, Action<string> say) { return Software.Get(Got(id), n, say); }
+        public static Map Run(string id) { return Software.Open(Got(id)); }
     }
 
     // ── Windows' own settings for every mouse and keyboard ──

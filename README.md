@@ -30,7 +30,7 @@ off is a real loss of protection, so in that case DiceBoot isn't for that PC.
   the likely causes first, then gives you one step at a time and asks *Did that fix it?*
 - **Check-up.** Looks at 13 parts of your PC, from the drive to the clock, and tells you what matters in plain words. Boot stands
   on the menu and tells you the most important one.
-- **My gear.** Your mice, keyboards, speakers, microphones and controllers. DiceBoot gets the maker's own software (G HUB, Synapse, iCUE...), tests
+- **My gear.** Your mice, keyboards, speakers, microphones and controllers. DiceBoot downloads the maker's own software straight from the maker (G HUB, Synapse, iCUE, and small ones like Montech, Womier and Redragon), tests
   them (does the mouse report as often as it says? does a button double click by itself?), and manages what it can: battery, DPI and report rate on
   Logitech mice, lights on keyboards that speak [VIA](https://usevia.app), and Windows' own settings for the rest.
 - **Apps.** Everything from Project CLI Access: get it, open it, update it, remove it. Anything `pca` already installed shows up too.
@@ -93,7 +93,7 @@ In VS Code, Ctrl + Shift + B builds and opens it.
 
 | | |
 | --- | --- |
-| `src/` | the Windows side, in C#: checks (`Checks.cs`), what they mean (`Doctor.cs`), fixes (`Fixes.cs`), your gear (`Gear.cs`, `Hid.cs`, `Logitech.cs`, `Via.cs`), and the only things the page may ask for (`Bridge.cs`) |
+| `src/` | the Windows side, in C#: checks (`Checks.cs`), what they mean (`Doctor.cs`), fixes (`Fixes.cs`), your gear (`Gear.cs`, `Software.cs`, `Hid.cs`, `Logitech.cs`, `Via.cs`), and the only things the page may ask for (`Bridge.cs`) |
 | `web/` | the window: the menu (`app.js`), Boot (`boot.js`), the worlds behind (`backdrop.js`, `worlds/`), your gear (`gear.js`), and everything Boot knows (`know.js`) |
 | `tests/` | they change nothing on your PC |
 

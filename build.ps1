@@ -12,7 +12,7 @@ if (-not (Test-Path $csc)) { throw 'This needs 64-bit Windows with .NET Framewor
 
 New-Item -ItemType Directory -Force $Out | Out-Null
 $lib = Join-Path $here 'lib\webview2'
-$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll', 'System.ServiceProcess.dll', 'System.Web.Extensions.dll', 'Microsoft.VisualBasic.dll', 'Microsoft.CSharp.dll',
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll', 'System.ServiceProcess.dll', 'System.Web.Extensions.dll', 'System.IO.Compression.dll', 'Microsoft.VisualBasic.dll', 'Microsoft.CSharp.dll',
   "$lib\Microsoft.Web.WebView2.Core.dll", "$lib\Microsoft.Web.WebView2.WinForms.dll" | ForEach-Object { "/reference:$_" }
 $src = Get-ChildItem (Join-Path $here 'src\*.cs') | ForEach-Object { $_.FullName }
 $flags = '/nologo', '/optimize+', '/warn:4', '/warnaserror-', '/platform:x64', '/utf8output', '/codepage:65001'

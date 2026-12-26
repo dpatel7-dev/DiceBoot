@@ -5,7 +5,7 @@ import { h, icon, btn, pick, toggle } from './ui.js';
 import { ask, on } from './host.js';
 import { fixer, start } from './fix.js';
 
-const G = { things: null, makers: [], inputs: {}, one: null, busy: false, slide: {}, jobs: {}, rate: null, test: null };
+const G = { things: null, makers: [], inputs: {}, one: null, busy: false, slide: {}, jobs: {}, lists: {}, rate: null, test: null };
 const ICON = { mouse: 'mouse', keyboard: 'keyboard', speaker: 'sound', mic: 'mic', controller: 'gamepad', camera: 'camera', other: 'usb' }, KIND = { mouse: 'Mouse', keyboard: 'Keyboard', speaker: 'Speaker or headphones', mic: 'Microphone', controller: 'Controller', camera: 'Camera', other: 'Device' };
 const ORDER = Object.keys(ICON);
 export const gearName = (id) => ((G.things || []).find((t) => t.id === id) || { name: 'Gone' }).name;
@@ -106,12 +106,39 @@ function sound(A, t) {
 }
 
 // ── the maker's software ──
+/** Files on a maker's page, and what's being fetched: one of each for every app. */
+const L = (id) => (G.lists[id] ||= { find: '' });
+async function lookFor(A, t, id) {
+  const l = L(id); l.busy = true; delete l.oh; delete G.jobs[id]; A.draw();
+  try { const r = await ask('gear.files', { app: id, id: t.id }); l.files = r.files; l.sure = r.sure; } catch (e) { l.oh = e.message; } l.busy = false; A.draw(); if (!l.oh && l.sure >= 0) get(A, t, id, l.sure);
+}
+async function get(A, t, id, n) {
+  G.jobs[id] = { on: true, text: 'Starting' }; A.draw(); let r; try { r = await ask('gear.install', { app: id, n }); } catch (e) { r = { ok: false, said: e.message }; }
+  if (r.files) { L(id).files = r.files; L(id).sure = -1; L(id).find = ''; delete G.jobs[id]; A.draw(); return; } // (that was a page with more than one on it)
+  G.jobs[id] = r; A.readOops(); if (A.ui.gear === t.id) try { G.one = await ask('gear.one', { id: t.id }); } catch { /* unplugged meanwhile */ } A.draw();
+}
+const act = (A, what, id) => async () => { try { const r = await ask(what, { app: id }); if (r.said) A.toast(r.said, r.ok === false); return r; } catch (e) { A.toast(e.message, true); } return null; };
+/** How a download is going, or how it went. */
+function job(A, id) {
+  const j = G.jobs[id]; if (!j) return null; const p = /, ([\d.]+) of ([\d.]+) MB/.exec(j.text || ''), much = p ? Math.min(100, (p[1] / p[2]) * 100) : 0;
+  if (j.on) return h('div.doing', { role: 'status' }, h('p', null, j.text), h('div.bar', { class: p ? '' : 'going' }, h('i', { style: { width: p ? `${much}%` : '35%' } })), h('div.row.tight', null, btn('Stop', () => { ask('gear.stop', { app: id }).catch(() => {}); }, { icon: 'stop' })));
+  if (j.ready) return h('div.bench.ready', { role: 'status' }, h('p.now', null, 'Downloaded'), h('p', null, h('b', null, j.file), ` from ${j.from}.`), h('p', null, j.by ? `Signed by ${j.by}, and not changed since.` : 'Nobody signed this file, so Windows can\'t say who made it. That\'s common for small keyboard makers. It came from the link on the maker\'s own page. If you\'re not sure, leave it.'), j.clean && h('p', null, 'Windows\' virus checker found nothing wrong with it.'),
+    h('div.row.tight', null, btn('Open the installer', async () => { const r = await act(A, 'gear.run', id)(); if (r) { G.jobs[id] = r; A.draw(); } }, { kind: 'main', icon: 'out' }), btn('Leave it', () => { delete G.jobs[id]; A.draw(); })));
+  return h('p.jobline', { class: j.ok ? 'ok' : 'no', role: 'status' }, j.said);
+}
+/** Which one is yours? Only asked when the device doesn't say its own model. */
+function which(A, t, id) {
+  const l = L(id); if (l.busy) return h('div.doing', { role: 'status' }, h('p', null, 'Reading the maker\'s page'), h('div.bar.going', null, h('i', { style: { width: '35%' } }))); if (l.oh) return h('p.jobline.no', { role: 'status' }, l.oh); if (!l.files || (l.sure >= 0 && G.jobs[id])) return null; const j = G.jobs[id]; if (j && (j.on || j.ready)) return null;
+  const bare = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, ''), q = bare(l.find), fit = l.files.filter((f) => bare(f.name).includes(q)), show = fit.slice(0, 8);
+  return h('div.which', null, h('p', null, h('b', null, 'Which one is yours?'), ' The model is usually printed on the bottom.'), l.files.length > 8 && h('input.findmodel', { type: 'search', placeholder: 'Type the model, like K75', 'aria-label': 'Find your model', value: l.find, autocomplete: 'off', spellcheck: 'false', oninput: (e) => { l.find = e.target.value; A.draw(); } }),
+    h('div.models', null, show.map((f) => h('button.model', { type: 'button', 'data-key': `m${f.n}`, onclick: () => get(A, t, id, f.n) }, icon(f.kind === 'file' ? 'get' : 'out', 18), h('span', null, f.name)))), !fit.length ? h('p.hint', null, 'No file with that in its name. Try just the number.') : fit.length > 8 && h('p.hint', null, `And ${fit.length - 8} more. Type a bit of the name to find yours.`));
+}
 function software(A, t) {
-  const a = t.app, j = a && G.jobs[a.id], whose = pick(t.chosen || '', [['', t.maker && !t.chosen ? t.maker : 'I don\'t know'], ...G.makers.filter((m) => t.chosen || m.name !== t.maker).map((m) => [m.id, m.name])], async (maker) => { try { G.one = await ask('gear.maker', { id: t.id, maker }); } catch (e) { A.toast(e.message, true); } A.draw(); }, { label: 'Whose is it' });
-  const get = async () => { G.jobs[a.id] = { on: true, text: 'Starting' }; A.draw(); try { const r = await ask('gear.install', { app: a.id }); G.jobs[a.id] = r; } catch (e) { G.jobs[a.id] = { ok: false, said: e.message }; } A.readOops(); if (A.ui.gear === t.id) try { G.one = await ask('gear.one', { id: t.id }); } catch { /* unplugged meanwhile */ } A.draw(); }, act = (what) => async () => { try { const r = await ask(what, { app: a.id }); if (r.said) A.toast(r.said); } catch (e) { A.toast(e.message, true); } };
-  return h('section', null, h('h3', null, 'Its own software'), a ? [h('p', null, a.web ? `${a.name} changes what the keys do. It's a website, so there's nothing to install.` : a.have ? `${a.name} is on this PC.` : a.can ? `${a.name} does more: lights, buttons, updates for the ${KIND[t.kind].toLowerCase()} itself. It comes from Microsoft's app catalogue, which checks the download.` : `${a.name} does more, like lights and macros. ${t.maker} only offers it on its own website: find your model there, and press Download.`),
-    j && (j.on ? h('div.doing', { role: 'status' }, h('p', null, j.text), h('div.bar.going', null, h('i', { style: { width: '35%' } }))) : h('p.jobline', { class: j.ok ? 'ok' : 'no', role: 'status' }, j.said)),
-    !(j && j.on) && h('div.row.tight', null, (a.have || a.web) && btn(`Open ${a.name}`, act('gear.open'), { kind: 'main', icon: 'out' }), !a.have && a.can && btn(`Install ${a.name}`, get, { kind: 'main', icon: 'get' }), a.have && a.can && btn('Update it', get, { icon: 'update' }), !a.web && (!a.can || (j && !j.ok)) && btn(`${t.maker}'s website`, act('gear.web'), { icon: 'out', kind: a.have || a.can ? '' : 'main' }))] : h('p', null, t.maker ? `DiceBoot doesn't know of any software for it. ${t.kind === 'other' ? '' : 'Everything on this page works without it.'}` : 'It doesn\'t say who made it. If you know, tell DiceBoot, and it finds the software.'),
+  const a = t.app, j = a && G.jobs[a.id], on = j && (j.on || j.ready), l = a && L(a.id), whose = pick(t.chosen || '', [['', t.maker && !t.chosen ? t.maker : 'I don\'t know'], ...G.makers.filter((m) => t.chosen || m.name !== t.maker).map((m) => [m.id, m.name])], async (maker) => { try { G.one = await ask('gear.maker', { id: t.id, maker }); } catch (e) { A.toast(e.message, true); } A.draw(); }, { label: 'Whose is it' });
+  const about = !a ? '' : a.web ? `${a.name} changes what the keys do. It's a website, so there's nothing to install.` : a.have ? `${a.name} is on this PC.` : a.list ? `${a.name} does more, like lights and macros. DiceBoot gets it from ${t.maker}'s own website.` : `${a.name} does more: lights, buttons, updates for the ${KIND[t.kind].toLowerCase()} itself. DiceBoot gets it straight from ${t.maker}.`;
+  return h('section', null, h('h3', null, 'Its own software'), a ? [h('p', null, about), job(A, a.id), a.list && which(A, t, a.id),
+    !on && !(l && l.busy) && h('div.row.tight', null, (a.have || a.web) && btn(`Open ${a.name}`, act(A, 'gear.open', a.id), { kind: 'main', icon: 'out' }), a.can && !a.list && btn(a.have ? 'Update it' : `Install ${a.name}`, () => get(A, t, a.id, 0), a.have ? { icon: 'update' } : { kind: 'main', icon: 'get' }), a.list && !(l.files && l.sure < 0) && btn(a.have ? 'Get it again' : 'Get its software', () => lookFor(A, t, a.id), a.have ? { icon: 'get' } : { kind: 'main', icon: 'get' }), !a.web && ((j && !j.ok) || l.oh || l.files || !a.can) && btn(`${t.maker}'s website`, act(A, 'gear.web', a.id), { icon: 'out' })),
+    t.more && [job(A, t.more), which(A, t, t.more), !L(t.more).files && !L(t.more).busy && h('div.row.tight', null, btn(`Get its files from ${t.maker}`, () => lookFor(A, t, t.more), { icon: 'get' }))]] : h('p', null, t.maker ? `DiceBoot doesn't know of any software for it. ${t.kind === 'other' ? '' : 'Everything on this page works without it.'}` : 'It doesn\'t say who made it. If you know, tell DiceBoot, and it finds the software.'),
   t.kind !== 'camera' && h('p.big.whose', null, 'Made by ', whose, '.'));
 }
 
