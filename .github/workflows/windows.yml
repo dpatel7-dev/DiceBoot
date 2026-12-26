@@ -27,7 +27,7 @@ jobs:
       - name: Fetch real software from the makers' websites, and really install some
         if: inputs.live
         shell: powershell
-        run: .\out\tests\tests.exe --live icue ghub
+        run: .\out\tests\tests.exe --live ghub options
       - name: Does Boot understand people, and is the whole page there?
         run: node --test tests/know.test.mjs tests/page.test.mjs
       - name: Install it, open it, update it, remove it

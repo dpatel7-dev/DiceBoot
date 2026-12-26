@@ -93,7 +93,7 @@ namespace DiceBoot
     public static class Fetch
     {
         const string Me = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DiceBoot";
-        static HttpWebRequest Ask(string url) { if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) throw new Oh("That address isn't a safe one, so DiceBoot didn't use it."); ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; var q = (HttpWebRequest)WebRequest.Create(url); q.UserAgent = Me; q.Timeout = 20000; q.ReadWriteTimeout = 25000; q.CookieContainer = new CookieContainer(); return q; }
+        static HttpWebRequest Ask(string url) { if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) throw new Oh("That address isn't a safe one, so DiceBoot didn't use it."); ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; ServicePointManager.DefaultConnectionLimit = 8; var q = (HttpWebRequest)WebRequest.Create(url); q.UserAgent = Me; q.Timeout = 20000; q.ReadWriteTimeout = 25000; q.CookieContainer = new CookieContainer(); return q; }
 
         public static string Page(string url)
         {
@@ -217,14 +217,19 @@ namespace DiceBoot
             }
         }
 
+        /// <summary>Why the last page didn't load, for the tests to say.</summary>
+        public static string Why = "";
         public static List<SoftFile> Look(GearApp a)
         {
             if (a.Url != null) return new List<SoftFile> { new SoftFile { Name = a.Name, Url = a.Url } };
             var r = new List<SoftFile>(); var had = new HashSet<string>(); var further = a.Further == null ? null : new Regex(a.Further, RegexOptions.IgnoreCase); var got = new List<SoftFile>[a.Pages.Length];
-            System.Threading.Tasks.Parallel.For(0, a.Pages.Length, i => { try { got[i] = MakerPage.Read(Fetch.Page(a.Pages[i]), new Uri(a.Pages[i]), further); } catch { got[i] = new List<SoftFile>(); } }); // (a page that won't load is a page without files)
+            System.Threading.Tasks.Parallel.For(0, a.Pages.Length, i => { for (int go = 0; go < 2 && got[i] == null; go++) try { if (go > 0) Thread.Sleep(2500); got[i] = MakerPage.Read(Again(a.Pages[i]), new Uri(a.Pages[i]), further); } catch (Exception e) { Why = e.GetType().Name + ": " + e.Message; } if (got[i] == null) got[i] = new List<SoftFile>(); }); // (a page that won't load is a page without files)
             foreach (var l in got) foreach (var f in l) if (had.Add(f.Url)) { f.Name = Nice(a, f.Name); r.Add(f); } if (r.Count == 1) r[0].Name = a.Name;
             foreach (var k in a.Known) if (had.Add(k.Url) && !r.Exists(f => f.Name == k.Name)) r.Add(new SoftFile { Name = k.Name, Url = k.Url }); return r;
         }
+        static readonly Dictionary<string, KeyValuePair<DateTime, string>> pages = new Dictionary<string, KeyValuePair<DateTime, string>>();
+        /// <summary>A page, read once and remembered for ten minutes: some websites turn you away when you ask twice in a row.</summary>
+        static string Again(string url) { KeyValuePair<DateTime, string> had; lock (pages) if (pages.TryGetValue(url, out had) && (DateTime.UtcNow - had.Key).TotalMinutes < 10) return had.Value; var s = Fetch.Page(url); lock (pages) pages[url] = new KeyValuePair<DateTime, string>(DateTime.UtcNow, s); return s; }
         static string Nice(GearApp a, string n) { foreach (var p in a.Called) if (Regex.IsMatch(n, p.Key, RegexOptions.IgnoreCase)) return p.Value; return n; }
 
         /// <summary>What the maker offers, and which one is yours if that's clear.</summary>
@@ -294,7 +299,7 @@ namespace DiceBoot
         {
             if (code == 1602 || code == 1223) return Said(false, "It was cancelled, so nothing was installed."); if (code == 1618) return Said(false, "Something else is being installed right now. Wait for that, then try again."); bool restart = code == 3010 || code == 1641;
             if (have && (code == 0 || restart || !had)) { if (!had) first(); return Said(true, (had ? name + " is up to date." : name + " is installed.") + (restart ? " Restart the PC to finish." : "")); }
-            if (code == 0) return Said(true, "The installer has closed. If you finished it, look for " + name + " in Start."); return Said(false, "It didn't install (" + (code < 0 ? "0x" + unchecked((uint)code).ToString("X8") : code.ToString()) + "). Try again, or get it from the maker's website.");
+            if (code == 0) return Said(false, "The installer has closed, but DiceBoot doesn't see " + name + " yet. Give it a minute and look in Start. If it isn't there, try again or use the maker's website."); return Said(false, "It didn't install (" + (code < 0 ? "0x" + unchecked((uint)code).ToString("X8") : code.ToString()) + "). Try again, or get it from the maker's website.");
         }
     }
 }

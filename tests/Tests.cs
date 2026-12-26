@@ -255,7 +255,7 @@ namespace DiceBoot
         static int Live(string[] what)
         {
             var home = Path.Combine(Path.GetTempPath(), "diceboot-live"); Environment.SetEnvironmentVariable("DICEBOOT_HOME", home); Directory.CreateDirectory(home); Action<string> say = t => { if (!t.StartsWith("Downloading")) Console.WriteLine("      " + t); };
-            foreach (var a in Gear.Apps) if (a.Pages != null) Try("live: " + a.Name, () => { var l = Software.Look(a); Console.WriteLine("    " + a.Id + ": " + l.Count + " files. " + string.Join(" | ", l.ConvertAll(f => f.Name + (f.Kind == "file" ? "" : " [" + f.Kind + "]")))); Ok(l.Count > 0, a.Id + " has files"); });
+            foreach (var a in Gear.Apps) if (a.Pages != null) Try("live: " + a.Name, () => { var l = Software.Look(a); Console.WriteLine("    " + a.Id + ": " + l.Count + " files. " + string.Join(" | ", l.ConvertAll(f => f.Name + (f.Kind == "file" ? "" : " [" + f.Kind + "]")))); Ok(l.Count > 0, a.Id + " has files" + (l.Count > 0 ? "" : ". " + Software.Why)); });
             if (Environment.OSVersion.Platform != PlatformID.Win32NT) return failed;
             Action<string, string> get = (id, device) => Try("live: a " + device, () => { var a = Gear.App(id); var n = (int)Software.Files(a, device).Num("sure", -1); Ok(n >= 0, "it knows which one a " + device + " needs"); var r = Software.Get(a, n, say); Console.WriteLine("    " + Json.Write(r)); Ok(r.Yes("ready"), device + ": downloaded, checked, ready to open"); });
             get("montech", "Montech MKey TKL"); get("womier", "Womier SK80"); get("womier", "Womier M87 Pro"); get("womier", "Womier M90"); get("rk", "RK Keyboard");
