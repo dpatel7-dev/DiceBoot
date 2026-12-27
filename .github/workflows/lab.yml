@@ -1,0 +1,11 @@
+name: lab
+on: { push: { branches: [ghub-lab] } }
+jobs:
+  lab:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    strategy: { fail-fast: false, matrix: { case: [novc, uninstall, broken] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: .\lab\lab.ps1 ${{ matrix.case }}
+        shell: powershell
