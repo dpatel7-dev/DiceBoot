@@ -176,11 +176,12 @@ namespace DiceBoot
         public static bool Installed(GearApp a) { return Listed(a) && Whole(a); }
         static bool Whole(GearApp a) { if (a.Parts != null) foreach (var p in a.Parts) if (!File.Exists(Environment.ExpandEnvironmentVariables(p))) return false; return true; }
         /// <summary>Something of it is here, but not all. G HUB's installer sees that, does nothing, and says it went fine.</summary>
-        public static bool Broken(GearApp a) { if (a.Clean == null || Installed(a)) return false; foreach (var p in a.Traces) if (Directory.Exists(Environment.ExpandEnvironmentVariables(p))) return true; return Listed(a); }
-        static bool Listed(GearApp a)
+        public static bool Broken(GearApp a) { if (a.Clean == null || Installed(a)) return false; foreach (var p in a.Traces) if (Directory.Exists(Environment.ExpandEnvironmentVariables(p))) return true; return OnList(a); }
+        static bool Listed(GearApp a) { return OnList(a) || Shortcut(a) != null; }
+        static bool OnList(GearApp a)
         {
             foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser }) foreach (var l in Lists) try { using (var k = hive.OpenSubKey(l)) if (k != null) foreach (var n in k.GetSubKeyNames()) using (var s = k.OpenSubKey(n)) if (s != null && Regex.IsMatch(Convert.ToString(s.GetValue("DisplayName")), a.Installed, RegexOptions.IgnoreCase)) return true; } catch { }
-            return Shortcut(a) != null;
+            return false;
         }
         static string Shortcut(GearApp a)
         {
@@ -225,6 +226,7 @@ namespace DiceBoot
             say("Clearing out what's left", -1); if (Checks.Running("LGHUBUpdaterService") != null) { Shell.Run(Paths.Sys("sc.exe"), "stop LGHUBUpdaterService", 20); System.Threading.Thread.Sleep(1500); Close(); Shell.Run(Paths.Sys("sc.exe"), "delete LGHUBUpdaterService", 20); }
             Close(); bool all = Gone(Programs) & Gone(At(Environment.SpecialFolder.CommonApplicationData, "LGHUB"));
             foreach (var l in new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" }) using (var k = Registry.LocalMachine.OpenSubKey(l, true)) if (k != null) foreach (var n in k.GetSubKeyNames()) { bool it; using (var s = k.OpenSubKey(n)) it = s != null && Regex.IsMatch(Convert.ToString(s.GetValue("DisplayName")), "^Logi(tech|cool) G HUB"); if (it) k.DeleteSubKeyTree(n, false); }
+            try { File.Delete(At(Environment.SpecialFolder.CommonPrograms, @"Logi\Logitech G HUB.lnk")); } catch { }
             return all ? new Done(true, "Every trace of the old G HUB is gone.") : new Done(false, "Windows is still holding on to some of the old G HUB. Restart the PC, then press the same button again.", true);
         }
     }
