@@ -1,5 +1,10 @@
 # What's new
 
+## 0.4.1
+
+- G HUB installs even after an earlier try broke halfway. Its installer sees the leftovers, does nothing and says it's fine; DiceBoot now notices, clears them out and installs it new
+- "Installed" means all of it is really there
+
 ## 0.4.0
 
 - My gear: finds your mice, keyboards, speakers, microphones and controllers, and gives each a page of its own

@@ -247,6 +247,7 @@ namespace DiceBoot
         {
             return Alone(a.Id, stop =>
             {
+                if (Gear.Broken(a)) return Said(false, "There's half of an older " + a.Name + " on this PC. Its installer sees that and stops, so clean it out first.");
                 List<SoftFile> l; lock (lists) if (!lists.TryGetValue(a.Id, out l)) l = null; if (l == null) { if (a.Url == null) throw new Oh("Pick which one is yours first."); l = Look(a); } if (n < 0 || n >= l.Count) throw new Oh("Pick which one is yours first."); var f = l[n];
                 if (f.Kind == "web") { Shell.Open(f.Url); return Said(true, "This one works in your browser, so there's nothing to install. Use Edge or Chrome, and pick your keyboard when it asks."); }
                 if (f.Kind == "page") { say("Reading the maker's page"); var more = MakerPage.Read(Fetch.Page(f.Url), new Uri(f.Url)); if (more.Count == 0) { Shell.Open(f.Url); return Said(true, "DiceBoot found no file on that page, so it opened it for you."); } if (more.Count > 1) { lock (lists) lists[a.Id] = more; return Tell(more, -1); } f = more[0]; if (f.Kind == "web") { Shell.Open(f.Url); return Said(true, "This one works in your browser, so there's nothing to install."); } }
@@ -299,7 +300,7 @@ namespace DiceBoot
         {
             if (code == 1602 || code == 1223) return Said(false, "It was cancelled, so nothing was installed."); if (code == 1618) return Said(false, "Something else is being installed right now. Wait for that, then try again."); bool restart = code == 3010 || code == 1641;
             if (have && (code == 0 || restart || !had)) { if (!had) first(); return Said(true, (had ? name + " is up to date." : name + " is installed.") + (restart ? " Restart the PC to finish." : "")); }
-            if (code == 0) return Said(false, "The installer has closed, but DiceBoot doesn't see " + name + " yet. Give it a minute and look in Start. If it isn't there, try again or use the maker's website."); return Said(false, "It didn't install (" + (code < 0 ? "0x" + unchecked((uint)code).ToString("X8") : code.ToString()) + "). Try again, or get it from the maker's website.");
+            if (code == 0) return Said(false, "The installer closed and said it was done, but " + name + " isn't all there. Try again, or get it from the maker's website."); return Said(false, "It didn't install (" + (code < 0 ? "0x" + unchecked((uint)code).ToString("X8") : code.ToString()) + "). Try again, or get it from the maker's website.");
         }
     }
 }

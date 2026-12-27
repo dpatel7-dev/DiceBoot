@@ -12,8 +12,8 @@ using Microsoft.Win32;
 
 namespace DiceBoot
 {
-    /// <summary>Url: the one link that's always right, with who must have signed it (or its exact fingerprint) and how it installs by itself. Or Pages: where the maker lists a file for each model.</summary>
-    public class GearApp { public string Id, Name, Page, Installed, Url, Signer, Sha, Quiet, Further; public string[] Pages; public SoftFile[] Known = new SoftFile[0]; public Dictionary<string, string> Called = new Dictionary<string, string>(); public bool Can { get { return Url != null || Pages != null; } } }
+    /// <summary>Url: the one link that's always right, with who must have signed it (or its exact fingerprint) and how it installs by itself. Or Pages: where the maker lists a file for each model. Parts: files it can't work without. Traces: folders that stay behind when an install is cut off, and Clean: the fix that clears those out.</summary>
+    public class GearApp { public string Id, Name, Page, Installed, Url, Signer, Sha, Quiet, Further, Clean; public string[] Pages, Parts, Traces; public SoftFile[] Known = new SoftFile[0]; public Dictionary<string, string> Called = new Dictionary<string, string>(); public bool Can { get { return Url != null || Pages != null; } } }
     public class GearMaker { public string Id, Name, Words, App, When; public int[] Vids = new int[0]; }
 
     public static class Gear
@@ -21,7 +21,8 @@ namespace DiceBoot
         // Page: the maker's website. Installed: what it calls itself in Windows' list of apps.
         public static readonly GearApp[] Apps =
         {
-            new GearApp { Id = "ghub", Name = "Logitech G HUB", Page = "https://www.logitechg.com/innovation/g-hub.html", Installed = "^Logitech G HUB", Url = "https://download01.logi.com/web/ftp/pub/techsupport/gaming/lghub_installer.exe", Signer = "^Logitech", Quiet = "--silent" },
+            new GearApp { Id = "ghub", Name = "Logitech G HUB", Page = "https://www.logitechg.com/innovation/g-hub.html", Installed = "^Logitech G HUB", Url = "https://download01.logi.com/web/ftp/pub/techsupport/gaming/lghub_installer.exe", Signer = "^Logitech", Quiet = "--silent",
+                Parts = new[] { @"%ProgramW6432%\LGHUB\lghub.exe", @"%ProgramW6432%\LGHUB\lghub_agent.exe", @"%ProgramW6432%\LGHUB\lghub_updater.exe" }, Traces = new[] { @"%ProgramW6432%\LGHUB", @"%ProgramData%\LGHUB" }, Clean = "ghub.clean" },
             new GearApp { Id = "options", Name = "Logi Options+", Page = "https://www.logitech.com/software/logi-options-plus.html", Installed = @"^Logi(tech)? Options\+", Url = "https://download01.logi.com/web/ftp/pub/techsupport/optionsplus/logioptionsplus_installer.exe", Signer = "^Logitech", Quiet = "/quiet /analytics no" },
             new GearApp { Id = "montech", Name = "Montech's keyboard software", Page = "https://www.montechpc.com/mkey", Installed = "^(Montech|M-?Key)", Pages = new[] { "https://www.montechpc.com/mkey", "https://www.montechpc.com/mkey-tkl", "https://www.montechpc.com/mkey-pro" },
                 Known = new[] { new SoftFile { Name = "MKey, full size", Url = "https://www.montechpc.com/download/394283" }, new SoftFile { Name = "MKey TKL", Url = "https://www.montechpc.com/download/540161" } }, Called = new Dictionary<string, string> { { "full ?size", "MKey, full size" }, { "tkl", "MKey TKL" }, { "json.*ansi", "MKey PRO, US keys (a file for VIA)" }, { "json.*iso", "MKey PRO, European keys (a file for VIA)" } } },
@@ -131,7 +132,7 @@ namespace DiceBoot
             var who = MakerOf(t.Vid, t.Pid, t.Name, t.Chosen); var app = who == null ? null : App(who.App); GearApp more = null; if (t.Via != null && (app == null || app.Pages != null)) { more = app; app = App("via"); }
             if (who != null && who.Id == "logitech" && Lightspeed(t.Pid)) app = App("ghub");
             var m = new Map { { "id", t.Id }, { "name", t.Name }, { "kind", t.Kind }, { "conn", t.Conn }, { "maker", who == null ? "" : who.Name }, { "chosen", t.Chosen }, { "hid", t.Id.Split('/')[0] } };
-            if (app != null) { var have = Installed(app); m["app"] = new Map { { "id", app.Id }, { "name", app.Name }, { "have", have }, { "can", app.Can }, { "list", app.Pages != null }, { "web", app.Id == "via" } }; } if (more != null) m["more"] = more.Id;
+            if (app != null) { var have = Installed(app); m["app"] = new Map { { "id", app.Id }, { "name", app.Name }, { "have", have }, { "can", app.Can }, { "list", app.Pages != null }, { "broken", Broken(app) }, { "clean", app.Clean != null }, { "web", app.Id == "via" } }; } if (more != null) m["more"] = more.Id;
             if (all && t.Main != null) { t.Logi = Read(t, t.Index, true) ?? t.Logi; }
             if (t.Logi != null) { var f = t.Logi; m["battery"] = f.Battery; m["charging"] = f.Charging; m["asleep"] = f.Asleep; if (all) { m["dpi"] = f.Dpi; m["dpis"] = f.Dpis.Count > 0 ? new Map { { "min", f.Dpis[0] }, { "max", f.Dpis[f.Dpis.Count - 1] }, { "step", f.Dpis.Count > 1 ? f.Dpis[1] - f.Dpis[0] : 50 } } : null; m["rate"] = f.Rate; m["rates"] = f.Rates; m["mine"] = f.CanOnboard && !f.Onboard; m["onboard"] = f.CanOnboard; m["ghub"] = Running("lghub"); } }
             if (all && t.Via != null) { try { using (var v = new Via(Hid.Open(t.Via))) m["lights"] = v.Look(); } catch (Oh e) { m["oh"] = e.Message; } }
@@ -171,7 +172,12 @@ namespace DiceBoot
 
         // ── the makers' software ──
         static readonly string[] Lists = { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" };
-        public static bool Installed(GearApp a)
+        /// <summary>On the list and all there: an entry with its files missing is a broken install, not an app.</summary>
+        public static bool Installed(GearApp a) { return Listed(a) && Whole(a); }
+        static bool Whole(GearApp a) { if (a.Parts != null) foreach (var p in a.Parts) if (!File.Exists(Environment.ExpandEnvironmentVariables(p))) return false; return true; }
+        /// <summary>Something of it is here, but not all. G HUB's installer sees that, does nothing, and says it went fine.</summary>
+        public static bool Broken(GearApp a) { if (a.Clean == null || Installed(a)) return false; foreach (var p in a.Traces) if (Directory.Exists(Environment.ExpandEnvironmentVariables(p))) return true; return Listed(a); }
+        static bool Listed(GearApp a)
         {
             foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser }) foreach (var l in Lists) try { using (var k = hive.OpenSubKey(l)) if (k != null) foreach (var n in k.GetSubKeyNames()) using (var s = k.OpenSubKey(n)) if (s != null && Regex.IsMatch(Convert.ToString(s.GetValue("DisplayName")), a.Installed, RegexOptions.IgnoreCase)) return true; } catch { }
             return Shortcut(a) != null;
@@ -188,7 +194,39 @@ namespace DiceBoot
         static GearApp Got(string id) { var a = Need(id); if (!a.Can) throw new Oh(a.Name + " has nothing to download."); return a; }
         public static Map Files(string id, string thing) { var a = Got(id); string name; lock (gate) name = Get(thing).Name; return Software.Files(a, name); }
         public static Map Install(string id, int n, Action<string> say) { return Software.Get(Got(id), n, say); }
+        /// <summary>Clear every trace of it out, then install it new. Its settings go too, so a copy is kept first.</summary>
+        public static Map Fresh(string id, Action<string> say)
+        {
+            var a = Got(id); if (a.Clean == null) throw new Oh("DiceBoot can't do that for " + a.Name + "."); var fix = Fixes.Get(a.Clean); Say s = (t, n) => say(t); say("Keeping a copy of your settings"); GHub.Keep();
+            var d = Admin.IsOne ? fix.Run(s) : Admin.Run(fix, s); if (!d.Ok) return new Map { { "ok", false }, { "said", d.Said }, { "restart", d.Restart } }; GHub.ClearMine(); return Software.Get(a, 0, say);
+        }
         public static Map Run(string id) { return Software.Open(Got(id)); }
+    }
+
+    // ── G HUB, when it's stuck halfway ──
+    public static class GHub
+    {
+        static string At(Environment.SpecialFolder f, string n) { return Path.Combine(Environment.GetFolderPath(f), n); }
+        static string Programs { get { return Environment.ExpandEnvironmentVariables(@"%ProgramW6432%\LGHUB"); } }
+        static void Close() { foreach (var p in Process.GetProcesses()) using (p) try { if (Regex.IsMatch(p.ProcessName, "^lghub(_|$)", RegexOptions.IgnoreCase)) { p.Kill(); p.WaitForExit(4000); } } catch { } }
+        static bool Gone(string d) { for (int i = 0; i < 6 && Directory.Exists(d); i++) { if (i > 0) System.Threading.Thread.Sleep(1500); try { foreach (var f in Directory.GetFiles(d, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); } catch { } try { Directory.Delete(d, true); } catch { Close(); } } return !Directory.Exists(d); }
+
+        /// <summary>Where the copy of its settings goes: profiles and macros live in its folder under AppData.</summary>
+        public static string Copy { get { return Path.Combine(Paths.Home, "G HUB settings, old"); } }
+        public static void Keep() { var from = At(Environment.SpecialFolder.LocalApplicationData, "LGHUB"); if (!Directory.Exists(from)) return; try { var files = Directory.GetFiles(from, "settings*"); if (files.Length == 0) return; Directory.CreateDirectory(Copy); foreach (var f in files) File.Copy(f, Path.Combine(Copy, Path.GetFileName(f)), true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        /// <summary>The part in your own folders. (The administrator's copy of DiceBoot may be somebody else, with other folders.)</summary>
+        public static void ClearMine() { Gone(At(Environment.SpecialFolder.LocalApplicationData, "LGHUB")); Gone(At(Environment.SpecialFolder.ApplicationData, "LGHUB")); Gone(At(Environment.SpecialFolder.ApplicationData, "G HUB")); }
+
+        /// <summary>As administrator: its own uninstaller first, then whatever that leaves.</summary>
+        public static Done Clear(Say say)
+        {
+            say("Closing G HUB", -1); foreach (var n in new[] { "lghub", "lghub_agent", "lghub_system_tray", "lghub_installer", "lghub_software_manager" }) foreach (var p in Process.GetProcessesByName(n)) using (p) try { p.Kill(); } catch { }
+            var up = Path.Combine(Programs, "lghub_updater.exe"); if (File.Exists(up)) { say("Taking the old G HUB off", -1); try { Shell.Run(up, "--uninstall --full", 90); } catch { /* too broken to take itself off */ } }
+            say("Clearing out what's left", -1); if (Checks.Running("LGHUBUpdaterService") != null) { Shell.Run(Paths.Sys("sc.exe"), "stop LGHUBUpdaterService", 20); System.Threading.Thread.Sleep(1500); Close(); Shell.Run(Paths.Sys("sc.exe"), "delete LGHUBUpdaterService", 20); }
+            Close(); bool all = Gone(Programs) & Gone(At(Environment.SpecialFolder.CommonApplicationData, "LGHUB"));
+            foreach (var l in new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" }) using (var k = Registry.LocalMachine.OpenSubKey(l, true)) if (k != null) foreach (var n in k.GetSubKeyNames()) { bool it; using (var s = k.OpenSubKey(n)) it = s != null && Regex.IsMatch(Convert.ToString(s.GetValue("DisplayName")), "^Logi(tech|cool) G HUB"); if (it) k.DeleteSubKeyTree(n, false); }
+            return all ? new Done(true, "Every trace of the old G HUB is gone.") : new Done(false, "Windows is still holding on to some of the old G HUB. Restart the PC, then press the same button again.", true);
+        }
     }
 
     // ── Windows' own settings for every mouse and keyboard ──

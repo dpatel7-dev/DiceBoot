@@ -260,7 +260,17 @@ namespace DiceBoot
             Action<string, string> get = (id, device) => Try("live: a " + device, () => { var a = Gear.App(id); var n = (int)Software.Files(a, device).Num("sure", -1); Ok(n >= 0, "it knows which one a " + device + " needs"); var r = Software.Get(a, n, say); Console.WriteLine("    " + Json.Write(r)); Ok(r.Yes("ready"), device + ": downloaded, checked, ready to open"); });
             get("montech", "Montech MKey TKL"); get("womier", "Womier SK80"); get("womier", "Womier M87 Pro"); get("womier", "Womier M90"); get("rk", "RK Keyboard");
             Try("live: Montech's zip", () => { var a = Gear.App("montech"); var l = Software.Look(a); Software.Files(a, ""); var r = Software.Get(a, l.FindIndex(f => f.Name == "MKey, full size"), say); Console.WriteLine("    " + Json.Write(r)); Ok(r.Yes("ready"), "full size too"); });
-            foreach (var id in what) Try("live: really installing " + id, () => { var t = DateTime.UtcNow; var r = Software.Get(Gear.App(id), 0, say); Console.WriteLine("    " + Json.Write(r) + " after " + (int)(DateTime.UtcNow - t).TotalSeconds + " s"); Ok(r.Yes("ok") && Gear.Installed(Gear.App(id)), id + " is installed"); });
+            if (Array.IndexOf(what, "ghub") >= 0) Try("live: a G HUB that broke halfway", () =>
+            {
+                var a = Gear.App("ghub"); Action look = () => Console.WriteLine("    installed " + Gear.Installed(a) + ", broken " + Gear.Broken(a)); Ok(Software.Get(a, 0, say).Yes("ok"), "G HUB goes on"); look(); Ok(Gear.Installed(a) && !Gear.Broken(a), "and is whole");
+                foreach (var updater in new[] { true, false })
+                {
+                    foreach (var n in new[] { "lghub", "lghub_agent", "lghub_system_tray" }) foreach (var p in System.Diagnostics.Process.GetProcessesByName(n)) try { p.Kill(); p.WaitForExit(3000); } catch { } if (!updater) { Shell.Run(Paths.Sys("sc.exe"), "stop LGHUBUpdaterService", 20); foreach (var p in System.Diagnostics.Process.GetProcessesByName("lghub_updater")) try { p.Kill(); } catch { } System.Threading.Thread.Sleep(3000); }
+                    foreach (var n in new[] { "lghub.exe", "lghub_agent.exe" }) File.Delete(Path.Combine(@"C:\Program Files\LGHUB", n)); if (!updater) File.Delete(@"C:\Program Files\LGHUB\lghub_updater.exe"); look();
+                    Ok(!Gear.Installed(a) && Gear.Broken(a), "half of it isn't an install"); Ok(!Software.Get(a, 0, say).Yes("ok"), "and DiceBoot says so"); var r = Gear.Fresh("ghub", say); Console.WriteLine("    " + Json.Write(r)); look(); Ok(r.Yes("ok") && Gear.Installed(a) && Checks.Running("LGHUBUpdaterService") == true, "cleaned out and installed new" + (updater ? "" : ", even without its uninstaller")); Ok(File.Exists(Path.Combine(GHub.Copy, "settings.db")), "with a copy of its settings");
+                }
+            });
+            foreach (var id in what) if (id != "ghub") Try("live: really installing " + id, () => { var t = DateTime.UtcNow; var r = Software.Get(Gear.App(id), 0, say); Console.WriteLine("    " + Json.Write(r) + " after " + (int)(DateTime.UtcNow - t).TotalSeconds + " s"); Ok(r.Yes("ok") && Gear.Installed(Gear.App(id)), id + " is installed"); });
             Console.WriteLine(failed + " of " + ran + " failed."); return failed == 0 ? 0 : 1;
         }
         static void ThisGear()
